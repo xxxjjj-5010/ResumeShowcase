@@ -68,7 +68,7 @@ docker compose up -d --build
 | 多租户隔离（租户取自上下文，不接受客户端自报） | `agenthub-app/.../tenant/TenantContext.java` | 换 `X-Tenant-Id` 查不到别人的文档 |
 | 语义缓存（余弦阈值，跨租户靠 scope 隔离） | `agenthub-app/.../cache/` | `/api/.../stats` 看命中率 |
 | 限流 / 令牌配额 | `agenthub-app/.../quota/` | 连发 21 次对话 → 第 21 次被限流 |
-| **文件下发改走 MinIO 预签名 URL 并校验归属** | `agenthub-app/.../doc/DocumentService.java` | `GET /api/documents/{id}/url`，换租户 → A0403 |
+| **文件下发改走 MinIO 预签名 URL 并校验归属** | `agenthub-app/.../doc/DocumentService.java` | 控制台「文档」页上传后点「用 tenant-b 申请」→ A0403；或 `GET /api/documents/{id}/url` |
 | MCP 客户端（把远端工具挂成同名能力的备用实现） | `agenthub-app/.../mcp/` | `agenthub.mcp.client.enabled=true` |
 
 ### TradeHub

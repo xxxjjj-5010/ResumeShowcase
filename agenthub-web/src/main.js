@@ -4,6 +4,7 @@ import App from './App.vue'
 import ChatView from './views/ChatView.vue'
 import CorpusView from './views/CorpusView.vue'
 import CacheView from './views/CacheView.vue'
+import DocumentsView from './views/DocumentsView.vue'
 import './styles.css'
 
 /**
@@ -20,6 +21,7 @@ const router = createRouter({
     { path: '/chat', name: 'chat', component: ChatView, meta: { title: '对话' } },
     { path: '/corpus', name: 'corpus', component: CorpusView, meta: { title: '知识库' } },
     { path: '/cache', name: 'cache', component: CacheView, meta: { title: '语义缓存' } },
+    { path: '/documents', name: 'documents', component: DocumentsView, meta: { title: '文档' } },
   ],
 })
 

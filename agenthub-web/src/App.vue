@@ -9,6 +9,7 @@ import { session, TENANTS } from './store.js'
       <nav class="nav">
         <RouterLink to="/chat">对话</RouterLink>
         <RouterLink to="/corpus">知识库</RouterLink>
+        <RouterLink to="/documents">文档</RouterLink>
         <RouterLink to="/cache">语义缓存</RouterLink>
       </nav>
       <div class="identity">
