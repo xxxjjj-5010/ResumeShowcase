@@ -93,16 +93,18 @@ public class CatalogController {
                        int sold30d,
                        List<String> tags,
                        String accent,
-                       List<String> keywords) {
+                       List<String> keywords,
+                       String image) {
 
         static Item of(ProductDetail p) {
+            String image = Merchandising.imageUrl(p);
             return Merchandising.of(p)
                     .map(m -> new Item(p.skuId(), p.title(), p.priceCents(), p.categoryId(),
                             p.description(), m.brand(), m.rating(), m.reviews(), m.sold30d(),
-                            m.tags(), m.accent(), m.keywords()))
+                            m.tags(), m.accent(), m.keywords(), image))
                     .orElseGet(() -> new Item(p.skuId(), p.title(), p.priceCents(),
                             p.categoryId(), p.description(), "", "", 0, 0,
-                            List.of(), "#f2f4f7", List.of()));
+                            List.of(), "#f2f4f7", List.of(), image));
         }
     }
 

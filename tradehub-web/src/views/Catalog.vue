@@ -197,9 +197,21 @@ onMounted(load)
           @click="openBuy(p)"
           @keyup.enter="openBuy(p)"
         >
-          <div class="pv-thumb" :style="{ background: p.accent }">
+          <div
+            class="pv-thumb"
+            :class="{ 'has-photo': p.image }"
+            :style="p.image ? null : { background: p.accent }"
+          >
             <span class="pv-flag">自营</span>
-            <ProductArt :category="p.categoryId" />
+            <img
+              v-if="p.image"
+              class="pv-img"
+              :src="p.image"
+              :alt="p.title"
+              loading="lazy"
+              @error="p.image = ''"
+            />
+            <ProductArt v-else :category="p.categoryId" />
           </div>
 
           <div class="pv-body">
@@ -256,8 +268,19 @@ onMounted(load)
         </div>
 
         <div v-else class="dlg-grid">
-          <div class="dlg-thumb" :style="{ background: selected.accent }">
-            <ProductArt :category="selected.categoryId" />
+          <div
+            class="dlg-thumb"
+            :class="{ 'has-photo': selected.image }"
+            :style="selected.image ? null : { background: selected.accent }"
+          >
+            <img
+              v-if="selected.image"
+              class="dlg-img"
+              :src="selected.image"
+              :alt="selected.title"
+              @error="selected.image = ''"
+            />
+            <ProductArt v-else :category="selected.categoryId" />
           </div>
 
           <div class="dlg-info">

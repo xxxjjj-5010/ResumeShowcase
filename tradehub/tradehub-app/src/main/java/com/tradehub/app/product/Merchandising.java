@@ -120,6 +120,43 @@ public final class Merchandising {
     private Merchandising() {
     }
 
+    /**
+     * 标题 -> 主图文件名（不含扩展名）。文件放在 {@code static/products/<slug>.jpg}。
+     *
+     * <p>单独一张表而不是塞进 {@link Merch}：主图是"资源有没有准备好"的问题，
+     * 缺失时前端退回线稿即可，不该让评分、标签这些结构化数据跟着一起空掉。
+     *
+     * <p>键用标题（已归一化轮次后缀）而不是 SKU：SKU 前缀是配置项
+     * （{@code tradehub.product.seed-prefix}），换个前缀图就全 404 了。
+     */
+    private static final Map<String, String> IMAGE_BY_TITLE = Map.ofEntries(
+            Map.entry("Apple iPhone 15 128GB 蓝色", "iphone-15"),
+            Map.entry("小米 14 Ultra 16GB+512GB 黑色", "xiaomi-14-ultra"),
+            Map.entry("华为 MateBook X Pro 2026 微绒典藏版", "matebook-x-pro"),
+            Map.entry("联想 ThinkPad X1 Carbon Gen12", "thinkpad-x1-carbon"),
+            Map.entry("Apple iPad Pro 11 英寸 M4 256GB", "ipad-pro-11"),
+            Map.entry("小米平板 6S Pro 12.4 英寸 8+256", "xiaomi-pad-6s-pro"),
+            Map.entry("索尼 WH-1000XM5 头戴式降噪耳机", "wh-1000xm5"),
+            Map.entry("Apple AirPods Pro 2 USB-C 版", "airpods-pro-2"),
+            Map.entry("韶音 OpenRun Pro 2 骨传导运动耳机", "openrun-pro-2"),
+            Map.entry("Apple Watch Series 10 46mm GPS", "watch-series-10"),
+            Map.entry("华为 WATCH GT 5 Pro 46mm 钛金属", "watch-gt-5-pro"),
+            Map.entry("佳明 Forerunner 265 音乐运动表", "forerunner-265"));
+
+    /**
+     * 商品主图的站内地址；没有配图时返回空串（前端退回线稿）。
+     *
+     * <p>返回站内相对路径而不是外链：外链会被防盗链、会被广告拦截插件挡、
+     * 离线演示时直接变破图。图跟着仓库走，一份静态资源就够了。
+     */
+    public static String imageUrl(ProductDetail product) {
+        if (product == null) {
+            return "";
+        }
+        String slug = IMAGE_BY_TITLE.get(baseTitle(product.title()));
+        return slug == null ? "" : "/products/" + slug + ".jpg";
+    }
+
     /** 查一件商品的展示素材；没配过（新上架 / 自定义 SKU）就返回空。 */
     public static Optional<Merch> of(ProductDetail product) {
         if (product == null) {

@@ -231,6 +231,19 @@ body {
   display: grid; place-items: center; padding: 9%;
 }
 
+/* 有真实商品图时：去掉内边距让图铺满整个方框（电商卡片就是这个做法），
+   底色不再需要（照片自带白底/背景）。 */
+.pv-thumb.has-photo { padding: 0; background: var(--panel); }
+.pv-img {
+  width: 100%; height: 100%; display: block;
+  object-fit: cover;
+  /* 白底商品图在深色模式下会变成一块刺眼的白方块，这里统一压到接近面板色 */
+  background: var(--panel);
+}
+
+.dlg-thumb.has-photo { padding: 0; background: var(--panel); }
+.dlg-img { width: 100%; height: 100%; display: block; object-fit: contain; background: var(--panel); }
+
 .pv-flag {
   position: absolute; left: 0; top: 12px;
   background: var(--brand); color: #fff;
