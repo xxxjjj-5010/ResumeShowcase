@@ -33,17 +33,21 @@ const SEED = 'E:/Projects/_tmp/shot'
 
 const log = (...a) => console.log('[shot]', ...a)
 
-async function snap(page, name, height) {
+async function snap(page, name, height, full) {
   await page.waitForTimeout(400)
   const file = path.join(OUT, name)
   const opts = { path: file }
-  // 可选裁切：卡片式页面在 940px 高的视口里会留下大片空白，
-  // 裁到内容高度再放进 README，观感差别很大。裁切坐标是 CSS 像素，
-  // 与 deviceScaleFactor 无关（Playwright 自己换算）。
-  if (height) opts.clip = { x: 0, y: 0, width: 1440, height }
+  if (full) {
+    opts.fullPage = true
+  } else if (height) {
+    // 可选裁切：卡片式页面在 940px 高的视口里会留下大片空白，
+    // 裁到内容高度再放进 README，观感差别很大。裁切坐标是 CSS 像素，
+    // 与 deviceScaleFactor 无关（Playwright 自己换算）。
+    opts.clip = { x: 0, y: 0, width: 1440, height }
+  }
   await page.screenshot(opts)
   const kb = Math.round(fs.statSync(file).size / 1024)
-  log('saved', name, kb + 'KB' + (height ? ' (cropped ' + height + ')' : ''))
+  log('saved', name, kb + 'KB' + (full ? ' (full page)' : height ? ' (cropped ' + height + ')' : ''))
 }
 
 ;(async () => {
@@ -63,7 +67,9 @@ async function snap(page, name, height) {
   log('tradehub: open')
   await page.goto('http://localhost:8081/', { waitUntil: 'networkidle', timeout: 30000 })
   await page.waitForTimeout(1200)
-  await snap(page, 'tradehub-catalog.png')
+  // 整页而不是裁切：12 件商品排成 3 行，固定高度要么截掉第三行、要么带一条页脚，
+  // 整页截图让"看得到全部商品"这件事不依赖视口高度。
+  await snap(page, 'tradehub-catalog.png', 0, true)
 
   // 三张订单：直接打后端（同源 fetch），再把订单号写进前端的 localStorage。
   //
@@ -108,7 +114,7 @@ async function snap(page, name, height) {
 
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForTimeout(900)
-  await page.click('button.tab:has-text("我的订单")')
+  await page.click('.hn:has-text("我的订单")')
   await page.waitForTimeout(1800)
 
   // 第一单支付、第二单取消 → 三种状态同屏，比"全是待支付"更能说明状态机在工作
@@ -130,12 +136,12 @@ async function snap(page, name, height) {
   } catch (e) {
     log('tradehub: state ops failed —', e.message)
   }
-  await snap(page, 'tradehub-orders.png', 560)
+  await snap(page, 'tradehub-orders.png', 620)
 
   try {
-    await page.click('button.tab:has-text("运营自检")')
+    await page.click('.hn:has-text("运营自检")')
     await page.waitForTimeout(2000)
-    await snap(page, 'tradehub-ops.png')
+    await snap(page, 'tradehub-ops.png', 900)
   } catch (e) {
     log('tradehub: ops failed —', e.message)
   }
@@ -174,6 +180,16 @@ async function snap(page, name, height) {
   await snap(page, 'agenthub-documents.png')
 
   // 对话页：点一个预设问题 → 发送 → 等答案渲染
+  //
+  // ⚠️ 先清空语义缓存。第二次跑这个脚本时，同一句提问会命中上一次的缓存（0 轮 0 步），
+  //    截图里就只剩一句答案、看不到推理轨迹 —— 而轨迹恰恰是这一页要展示的东西。
+  try {
+    await page.evaluate(() => fetch('/api/cache', { method: 'DELETE' }))
+    await page.waitForTimeout(300)
+  } catch (e) {
+    log('agenthub: cache clear failed —', e.message)
+  }
+
   try {
     await page.goto('http://localhost:8080/#/chat', { waitUntil: 'networkidle' })
     await page.waitForTimeout(700)

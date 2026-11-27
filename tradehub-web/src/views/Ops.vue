@@ -48,22 +48,43 @@ const rejectPct = computed(() =>
   gate.value ? (Number(gate.value.rejectRatio || 0) * 100).toFixed(1) : '0.0',
 )
 
-/** diagnostics 里最值得一眼看到的几项（其余放原始 JSON）。 */
-const diagHighlights = computed(() => {
+/**
+ * 把扁平快照按第一个点号分组。
+ * 配置项天然是 a.b.c 的形状，四十行平铺没人看得下去；按前缀分组之后，
+ * "交易执行器 / 消费者 / 超时关单 / 本地消息表"各自成块，一眼能定位到出问题的子系统。
+ */
+const diagGroups = computed(() => {
   if (!diag.value) return []
+
+  /** 数组/对象只给规模，不铺内容 —— 铺开会变成一屏 "[object Object]"，要看细节走原始 JSON。 */
+  const brief = (v) => {
+    if (Array.isArray(v)) return v.length ? `${v.length} 项` : '空'
+    if (v && typeof v === 'object') return `${Object.keys(v).length} 字段`
+    return String(v)
+  }
+
   const flat = []
   const walk = (obj, prefix = '') => {
     for (const [k, v] of Object.entries(obj || {})) {
       const key = prefix ? `${prefix}.${k}` : k
       if (v && typeof v === 'object' && !Array.isArray(v)) {
         walk(v, key)
-      } else if (v === null || typeof v !== 'object') {
-        flat.push({ key, value: String(v) })
+      } else {
+        flat.push([key, brief(v)])
       }
     }
   }
   walk(diag.value)
-  return flat.slice(0, 40)
+
+  const map = new Map()
+  for (const [key, value] of flat) {
+    const dot = key.indexOf('.')
+    const group = dot > 0 ? key.slice(0, dot) : '运行期'
+    const name = dot > 0 ? key.slice(dot + 1) : key
+    if (!map.has(group)) map.set(group, [])
+    map.get(group).push({ name, value })
+  }
+  return [...map.entries()].map(([group, rows]) => ({ group, rows }))
 })
 
 onMounted(load)
@@ -78,23 +99,24 @@ onUnmounted(() => {
       <div>
         <h1 class="page-title">运营自检</h1>
         <p class="page-desc">
-          库存闸门与订单生命周期的实时计数 · 装配形态快照
+          {{ gate ? (gate.active ? '库存闸门已启用' : '库存闸门未启用') : '正在读取' }}
+          · 订单生命周期计数 · 装配形态快照
         </p>
       </div>
       <span class="spacer" />
       <button class="btn btn-sm" :class="{ 'btn-primary': auto }" @click="toggleAuto">
         {{ auto ? '停止自动刷新' : '自动刷新' }}
       </button>
-      <button class="btn btn-ghost btn-sm" :disabled="loading" @click="load">刷新</button>
+      <button class="btn btn-sm" :disabled="loading" @click="load">刷新</button>
     </div>
 
-    <div v-if="error" class="empty mb-12">
+    <div v-if="error" class="blank mb-12">
       <strong>读取失败</strong>
-      {{ error }}
+      <p>{{ error }}</p>
+      <button class="btn" @click="load">重试</button>
     </div>
 
-    <!-- 闸门 -->
-    <h2 class="page-title" style="font-size: 15px; margin: 4px 0 10px">库存准入闸门（Redis Lua 预扣）</h2>
+    <h2 class="sec-title">库存准入闸门（Redis Lua 预扣）</h2>
 
     <div v-if="gate" class="stats">
       <div class="stat">
@@ -147,8 +169,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 生命周期 -->
-    <h2 class="page-title" style="font-size: 15px; margin: 22px 0 10px">订单生命周期</h2>
+    <h2 class="sec-title">订单生命周期</h2>
     <div v-if="gate?.lifecycle" class="stats">
       <div class="stat">
         <div class="stat-label">事件生效</div>
@@ -183,25 +204,29 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 装配快照 -->
-    <h2 class="page-title" style="font-size: 15px; margin: 22px 0 10px">装配形态</h2>
-    <div class="card card-pad">
-      <div class="row" style="justify-content: space-between">
-        <span class="muted tiny">
-          <code>GET /api/trade/diagnostics</code> · {{ diagHighlights.length }} 项（截取前 40）
-        </span>
-        <button class="btn btn-sm btn-ghost" @click="showRaw = !showRaw">
-          {{ showRaw ? '看摘要' : '看原始 JSON' }}
-        </button>
-      </div>
+    <h2 class="sec-title">装配形态</h2>
 
-      <pre v-if="showRaw" class="code mt-16">{{ JSON.stringify(diag, null, 2) }}</pre>
-      <div v-else class="order-detail mt-16" style="border-top: 0; padding-top: 0">
-        <div v-for="h in diagHighlights" :key="h.key" class="kv">
-          <dt>{{ h.key }}</dt>
-          <dd>{{ h.value }}</dd>
-        </div>
-      </div>
+    <div class="row" style="justify-content: space-between; margin-bottom: 10px">
+      <span class="muted tiny">
+        {{ diagGroups.length }} 组 · <code>GET /api/trade/diagnostics</code>
+      </span>
+      <button class="btn btn-sm" @click="showRaw = !showRaw">
+        {{ showRaw ? '看分组' : '看原始 JSON' }}
+      </button>
+    </div>
+
+    <pre v-if="showRaw" class="code">{{ JSON.stringify(diag, null, 2) }}</pre>
+
+    <div v-else class="diag">
+      <section v-for="g in diagGroups" :key="g.group" class="diag-card">
+        <h3>{{ g.group }}</h3>
+        <dl>
+          <template v-for="r in g.rows" :key="r.name">
+            <dt>{{ r.name }}</dt>
+            <dd>{{ r.value }}</dd>
+          </template>
+        </dl>
+      </section>
     </div>
   </section>
 </template>

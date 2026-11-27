@@ -58,7 +58,6 @@ onMounted(refresh)
 <template>
   <section class="panel">
     <h2>语义缓存状态</h2>
-    <p class="hint">数据来自 <code>GET /api/cache/stats</code>。</p>
 
     <div v-if="error" class="banner danger" data-test="error" style="margin-bottom:10px">
       {{ error.display || error.message }}
@@ -75,8 +74,7 @@ onMounted(refresh)
           · 阈值 <code data-test="threshold">{{ stats.similarityThreshold }}</code>
           · 语料版本 <code>{{ stats.corpusVersion }}</code>
           <br />
-          ⚠️ 换向量模型后旧条目读不到（命名空间变了），**且阈值必须重跑标定** ——
-          实测换到另一向量空间后推荐阈值从 0.81 抬到 0.87。
+          换向量模型后旧条目读不到（命名空间变了），阈值也需要重新标定。
         </div>
       </div>
 
@@ -106,8 +104,7 @@ onMounted(refresh)
       </div>
 
       <p class="hint" style="margin-top:10px">
-        ⚠️ 该 <code>DELETE</code> 在生产环境**必须挂管理员权限** —— 否则任何人都能让全站缓存失效，
-        把所有流量一次性打到模型上。
+        「清空缓存」在生产环境需要管理员权限，否则任何人都能让全站缓存失效。
       </p>
     </template>
 

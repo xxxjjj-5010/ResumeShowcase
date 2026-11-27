@@ -88,7 +88,6 @@ onMounted(refresh)
 <template>
   <section class="panel">
     <h2>语料状态</h2>
-    <p class="hint">数据来自 <code>GET /api/kb/corpus/status</code>。</p>
 
     <div v-if="error" class="banner danger" data-test="error" style="margin-bottom:10px">
       {{ error.display || error.message }}
@@ -101,7 +100,7 @@ onMounted(refresh)
         <strong>存储后端：</strong><code>{{ status.repository }}</code>
         <div class="hint" style="margin:4px 0 0">
           <template v-if="isInMemory(status.repository)">
-            ⚠️ 当前是**进程内替身** —— 重启后新增的语料会丢失。切到真库请看
+            进程内替身，重启后新增的语料会丢失。切到真库请开启
             <code>agenthub.corpus.mybatis.enabled</code>。
           </template>
           <template v-else>语料在库里：重启仍在，可用 SQL 直接维护。</template>
@@ -142,7 +141,7 @@ onMounted(refresh)
       <h2>新增 / 覆盖语料</h2>
       <p class="hint">
         按 <code>id</code> 幂等；写入租户固定为顶部选中的 <code>{{ session.tenantId }}</code>。
-        写入后**立刻重建索引**，可以马上在对话页问到。
+        保存后立刻重建索引，可以马上在对话页问到。
       </p>
       <label class="field" style="margin-bottom:8px">
         文档 ID

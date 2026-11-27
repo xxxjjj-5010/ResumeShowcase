@@ -177,17 +177,15 @@ onMounted(refreshStats)
   <section class="panel">
     <h2>文档上传与预签名下发</h2>
     <p class="hint">
-      文件内容<strong>不经过应用服务器</strong>：应用只签一个限时 URL（
-      <code>GET /api/documents/{docId}/url</code>），浏览器拿着它直连对象存储。
-      因此归属校验只能发生在<strong>签发之前</strong> —— 签发之后应用就失去了对那次访问的控制权。
+      文件内容不经过应用服务器，只签一个限时地址给浏览器直连对象存储。
+      归属校验在签发之前完成 —— 签发之后应用就管不到那次访问了。
     </p>
 
     <div v-if="stats" class="banner" :class="stats.storage.includes('替身') ? 'warn' : 'info'" style="margin-bottom:12px">
       当前存储：<strong>{{ stats.storage }}</strong>
       <div class="hint" style="margin:4px 0 0">
-        替身模式下 <code>presignGet</code> 返回 <code>memory://</code>（<b>不可下载</b>）——
-        这是刻意的：伪造一个能下载的地址，本地就会出现一条生产上不存在的下发路径。
-        要真下载，启动时加 <code>--agenthub.document.storage-enabled=true</code> 并接上 MinIO。
+        替身模式返回 <code>memory://</code>，不可下载；要真实下载需接上 MinIO 并开启
+        <code>--agenthub.document.storage-enabled=true</code>。
       </div>
     </div>
 
@@ -201,7 +199,11 @@ onMounted(refreshStats)
     <div class="row" style="align-items:flex-end;margin-bottom:6px">
       <label class="field" style="min-width:260px">
         选择文件（≤ 10 MB）
-        <input ref="fileInput" type="file" data-test="file" @change="onPick" />
+        <span class="filepick">
+          <input ref="fileInput" type="file" data-test="file" @change="onPick" />
+          <span class="filepick-btn">浏览…</span>
+          <span class="filepick-name">{{ pickedName || '未选择文件' }}</span>
+        </span>
       </label>
       <label class="field" style="min-width:180px">
         会话作用域 chatId（可空）
@@ -215,12 +217,10 @@ onMounted(refreshStats)
       <button class="primary" data-test="upload" :disabled="uploading" @click="doUpload">
         {{ uploading ? '上传中…' : '上传' }}
       </button>
-      <span v-if="pickedName" class="hint" style="margin:0">{{ pickedName }}</span>
     </div>
     <p class="hint">
       当前身份：租户 <code>{{ session.tenantId }}</code>（顶部可切换）。
-      留空 chatId 上传的是<b>租户级文档</b> —— 同租户任意会话都能申请到地址；
-      带 chatId 上传的，换一个会话申请会被拒（但同租户的租户级访问放行）。
+      留空 chatId 上传的是租户级文档，同租户任意会话都能取地址；带 chatId 的换会话申请会被拒。
     </p>
 
     <!-- ── 列表 ─────────────────────────────────────────────────────── -->
@@ -300,7 +300,6 @@ onMounted(refreshStats)
     <!-- ── 计数 ─────────────────────────────────────────────────────── -->
     <template v-if="stats">
       <h2 style="margin-top:20px">自检计数</h2>
-      <p class="hint">数据来自 <code>GET /api/documents/stats</code>。</p>
       <div class="metrics">
         <div class="metric"><div class="k">上传</div><div class="v">{{ stats.uploads }}</div></div>
         <div class="metric"><div class="k">签发</div><div class="v">{{ stats.presigns }}</div></div>
@@ -314,14 +313,13 @@ onMounted(refreshStats)
         <div class="metric"><div class="k">在册文档</div><div class="v">{{ stats.tracked }}</div></div>
       </div>
       <p class="hint" style="margin-top:8px">
-        <code>denied</code> 不为 0 是"有人在试别人的文档"的唯一信号 ——
-        它不该被当成普通的 4xx 静默掉，应当进告警。
+        「被拒」不为 0 说明有人在申请别人的文档，应当进告警。
       </p>
     </template>
 
     <p class="hint" style="margin-top:12px">
-      列表存在浏览器本地，只用于刷新后继续演示；文档的真实归属以服务端登记表为准。
-      后端重启（进程内替身）后旧 docId 会失效，此时申请地址会得到 <code>A0003</code>。
+      列表存在浏览器本地，只用于刷新后继续演示；归属以服务端登记表为准。
+      后端重启后旧 docId 失效，申请地址会得到 <code>A0003</code>。
     </p>
   </section>
 </template>

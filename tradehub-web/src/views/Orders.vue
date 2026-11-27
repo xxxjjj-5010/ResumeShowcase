@@ -81,25 +81,20 @@ onMounted(refresh)
     <div class="page-head">
       <div>
         <h1 class="page-title">我的订单</h1>
-        <p class="page-desc">
-          {{ rows.length }} 笔 · 状态实时读取 <code class="tiny">GET /api/orders/{orderId}</code>，
-          按钮由 <code class="tiny">/actions</code> 给出（前端不复制状态机）
-        </p>
+        <p class="page-desc">共 {{ rows.length }} 笔 · 状态为服务端实时值</p>
       </div>
       <span class="spacer" />
-      <button class="btn btn-ghost btn-sm" :disabled="loading" @click="refresh">刷新</button>
+      <button class="btn btn-sm" :disabled="loading" @click="refresh">刷新</button>
     </div>
 
     <div v-if="loading" class="order-list">
-      <div v-for="i in 3" :key="i" class="skeleton" style="height: 88px" />
+      <div v-for="i in 3" :key="i" class="sk" style="height: 86px" />
     </div>
 
-    <div v-else-if="!rows.length" class="empty">
+    <div v-else-if="!rows.length" class="blank">
       <strong>还没有下过单</strong>
-      去「商品目录」挑一件，下单后会自动出现在这里
-      <div class="mt-16">
-        <button class="btn btn-primary btn-sm" @click="switchTab('catalog')">去逛逛</button>
-      </div>
+      <p>挑一件商品，下单后会出现在这里</p>
+      <button class="btn" @click="switchTab('catalog')">去逛逛</button>
     </div>
 
     <div v-else class="order-list">
@@ -130,7 +125,7 @@ onMounted(refresh)
             v-for="a in row.actions"
             :key="a.event"
             class="btn btn-sm"
-            :class="a.event === 'USER_CANCEL' ? 'btn-danger' : 'btn-primary'"
+            :class="a.event === 'PAY_SUCCESS' ? 'btn-primary' : ''"
             :disabled="busy === row.orderId + a.event"
             @click="apply(row, a.event)"
           >

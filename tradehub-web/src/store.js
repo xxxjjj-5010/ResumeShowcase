@@ -43,12 +43,27 @@ function loadUser() {
   }
 }
 
+/** 类目导航。key 与后端的 categoryId 一致；改这里不用改别处。 */
+export const CATEGORIES = [
+  { key: 'all', label: '全部商品' },
+  { key: 'phone', label: '手机通讯' },
+  { key: 'laptop', label: '电脑办公' },
+  { key: 'tablet', label: '平板影音' },
+  { key: 'audio', label: '耳机音箱' },
+  { key: 'wearable', label: '智能穿戴' },
+]
+
 export const state = reactive({
   tab: 'catalog',
   userId: loadUser(),
   /** 本浏览器创建过的订单（最新在前）。只有 orderId 等快照，状态实时拉取。 */
   myOrders: loadOrders(),
   toasts: [],
+  /** 顶栏筛选条件。放在这里是因为筛选栏在顶栏、结果在商品页，两者不是父子组件。 */
+  category: 'all',
+  keyword: '',
+  /** 未提交的搜索词（输入框双向绑定，回车/点搜索才写进 state.keyword）。 */
+  draftKeyword: '',
 })
 
 let toastSeq = 0
@@ -93,4 +108,22 @@ export function toast(message, kind = 'info', ttl = 3600) {
 
 export function switchTab(tab) {
   state.tab = tab
+}
+
+/** 点类目：切到商品页并只留这个类目。 */
+export function pickCategory(key) {
+  state.category = key
+  state.tab = 'catalog'
+}
+
+/** 提交搜索：输入框内容才生效（边打字边过滤会让翻页页码乱跳）。搜索是全站范围，不吃当前类目。 */
+export function applySearch() {
+  state.keyword = state.draftKeyword.trim()
+  state.category = 'all'
+  state.tab = 'catalog'
+}
+
+export function clearSearch() {
+  state.draftKeyword = ''
+  state.keyword = ''
 }

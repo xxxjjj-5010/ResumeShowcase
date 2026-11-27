@@ -100,28 +100,8 @@ const faultLabel = { caller: '调用方责任', system: '系统内部', thirdPar
     <section class="panel">
       <h2>提问</h2>
 
-      <!--
-        ★ #26-1 加的"这是什么"自述块。
-        起因很直接：2026-10-10 实测，**连作者本人打开这个站点都先撞到一个 404 或一堆 JSON** ——
-        因为本地 mvn package 不带前端、而首页又没有任何自述。一个"打开就不知道这是什么"的
-        控制台，等于把前面所有的工作藏起来。所以这里用最少的话回答三个问题：
-        它是什么、它能演示哪几件事、这些数字有什么口径。
-        ⚠️ 刻意**不**做成营销文案：三条要点全部是**可复现**的动作与**有出处**的数字。
-      -->
-      <p class="hint" style="margin-bottom:10px">
-        <strong>这是什么</strong>：一套企业知识库问答的 <strong>ReAct 智能体</strong>控制台 ——
-        后端把一次推理拆成 <code>思考 → 调工具 → 读证据 → 作答</code> 逐步推回来，这个页面把全过程画出来。
-      </p>
-      <ul class="hint" style="margin:0 0 12px 18px;padding:0">
-        <li><strong>对话</strong>：看推理链路（含工具失败 / 重复调用 / 观察被截断这些真实异常路径）</li>
-        <li><strong>知识库</strong>：语料可增删改，改完检索立刻生效；页首强制显示语料在内存还是库里</li>
-        <li><strong>语义缓存</strong>：相似度阈值 0.85（<em>实测标定</em>，负样本 301 组零假阳性）</li>
-        <li>右下角可切<strong>租户</strong>：tenant-a 与 tenant-b 的语料互相看不到（隔离是逐条断言过的）</li>
-      </ul>
-
-      <p class="hint">
-        走 <code>POST /api/chat/stream</code>（SSE 流式），服务器把
-        <code>round → step… → finish → done</code> 逐步推回来。
+      <p class="hint" style="margin:0 0 12px">
+        问一个知识库里的问题。右侧会逐步显示它查了什么、引用了哪几段原文。
       </p>
 
       <div class="row" style="margin-bottom:10px">
@@ -184,7 +164,7 @@ const faultLabel = { caller: '调用方责任', system: '系统内部', thirdPar
           <span class="tag neutral">{{ answer.elapsedMillis }} ms</span>
         </div>
         <p v-if="answer.cacheHit" class="hint">
-          缓存命中时 <code>rounds=0</code>、<code>steps=0</code> —— 这是设计如此，不是没跑推理。
+          这条直接取自上一次相同提问的缓存，没有再跑推理。
         </p>
         <div class="answer" data-test="answer">{{ answer.answer }}</div>
         <p class="hint" style="margin-top:8px">

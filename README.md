@@ -1,8 +1,8 @@
 # 两个可运行的简历项目：AgentHub × TradeHub
 
-这个仓库是我简历里两个项目的**完整实现**。不是 demo 片段：两个工程都能独立启动、能跑测试、
-能部署到一台普通云服务器上。默认**不依赖任何中间件**（缓存/消息/向量库/对象存储全部有进程内替身），
-所以 clone 下来两条命令就能打开界面；把开关打开才需要 Redis / MinIO / PostgreSQL。
+两个工程都能独立启动、能跑测试、能部署到一台普通云服务器。
+默认不依赖任何中间件（缓存 / 消息 / 向量库 / 对象存储都有进程内替身），
+clone 下来两条命令就能打开界面；把开关打开才需要 Redis / MinIO / PostgreSQL。
 
 | 项目 | 是什么 | 端口 |
 | --- | --- | --- |
@@ -13,8 +13,7 @@
 
 ## 界面
 
-截图是真跑出来的：起服务 → 用无头浏览器点一遍（下单、支付、取消、上传、越权申请）→ 截图。
-脚本见 `docs/evidence/shoot-screenshots.cjs`，图在 `docs/screenshots/`。
+截图由 `docs/evidence/shoot-screenshots.cjs` 驱动无头浏览器实跑生成（下单、支付、取消、上传、越权申请都真点了一遍），原图在 `docs/screenshots/`。
 
 **TradeHub · 商品目录 → 我的订单**
 
@@ -22,15 +21,13 @@
 
 ![TradeHub 我的订单（已支付 / 已取消 / 待支付）](docs/screenshots/tradehub-orders.png)
 
-> 订单页右下角的两条提示就是这套库存设计的直接证据：支付时「已转实扣 1 件」、
-> 取消时「已归还预扣 2 件」—— 一扣一还都记在库存流水上，不是状态字段里的装饰。
+> 订单页的两条提示来自库存流水：支付时「已转实扣 1 件」，取消时「已归还预扣 2 件」。
 
 **AgentHub · 文档（预签名与归属校验）→ 对话（ReAct 轨迹）**
 
 ![AgentHub 文档页](docs/screenshots/agenthub-documents.png)
 
 > 绿色那条是**用另一个租户申请同一份文件**的结果：`A0403 该文档不属于当前租户`。
-> 这不是异常处理，是这一页存在的理由 —— 归属校验发生在签发之前，签发之后应用就管不着了。
 
 ![AgentHub 对话页](docs/screenshots/agenthub-chat.png)
 
@@ -85,8 +82,6 @@ docker compose up -d --build
 
 ## 简历条目 → 代码位置
 
-面试时最容易被追问的是"你说的这个，代码在哪"。这张表就是答案。
-
 ### AgentHub
 
 | 简历里的说法 | 代码位置 | 怎么验证 |
@@ -117,11 +112,9 @@ docker compose up -d --build
 
 ## 验证证据
 
-不是"我觉得它能跑"，是跑过的数字：
-
 | 项目 | 单测/集成测试 | 结果 | 说明 |
 | --- | --- | --- | --- |
-| AgentHub | 457 | 0 失败 0 错误，27 跳过 | 跳过的是需要真 Redis / 真 PG 的用例（`assumeTrue`），设计如此 |
+| AgentHub | 457 | 0 失败 0 错误，27 跳过 | 跳过的是需要真 Redis / 真 PG 的用例（`assumeTrue`） |
 | TradeHub | 494 | 0 失败 0 错误，74 跳过 | 同上 |
 
 端到端（TradeHub，起真服务后打接口，`docs/evidence/`）：
@@ -136,7 +129,7 @@ PAY_AGAIN code=102 已支付不接受事件[支付成功]
 CANCEL    APPLIED  CREATED -> CANCELLED 已归还预扣 1 件（sku=SKU-P0001）
 OVERSELL  code=201 库存不足: sku=SKU-P0006 请求 999 件，仅剩 2 件
 MISSING   code=1   SKU 不存在：SKU-NOPE
-ASSET     js 200 len=84950
+ASSET     js 200（同源静态资源可访问）
 ```
 
 AgentHub 文档模块（新增，本次实现）：
