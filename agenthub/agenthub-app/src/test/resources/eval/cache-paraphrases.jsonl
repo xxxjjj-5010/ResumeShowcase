@@ -1,0 +1,14 @@
+{"id":"cp-001","tenantId":"tenant-a","base":"iso-001","kind":"punct","question":"出差住宿费标准是多少"}
+{"id":"cp-002","tenantId":"tenant-b","base":"iso-002","kind":"punct","question":"出差住宿费标准是多少"}
+{"id":"cp-003","tenantId":"tenant-a","base":"iso-003","kind":"punct","question":"年假上限是多少天"}
+{"id":"cp-004","tenantId":"tenant-a","base":"oos-001","kind":"punct","question":"今天天气怎么样"}
+{"id":"cp-005","tenantId":"tenant-a","base":"mh-002","kind":"punct","question":"合同金额超过50万元需要谁签字？开放接口的默认配额是多少"}
+{"id":"cp-006","tenantId":"tenant-a","base":"iso-001","kind":"prefix","question":"请问出差住宿费标准是多少？"}
+{"id":"cp-007","tenantId":"tenant-a","base":"iso-003","kind":"prefix","question":"请问年假上限是多少天？"}
+{"id":"cp-008","tenantId":"tenant-a","base":"oos-001","kind":"prefix","question":"请问今天天气怎么样？"}
+{"id":"cp-009","tenantId":"tenant-b","base":"iso-002","kind":"prefix","question":"请问出差住宿费标准是多少？"}
+{"id":"cp-010","tenantId":"tenant-a","base":"mh-002","kind":"prefix","question":"请问合同金额超过 50 万元需要谁签字？开放接口的默认配额是多少？"}
+{"id":"cp-011","tenantId":"tenant-a","base":"iso-001","kind":"synonym","question":"出差住宿费的标准是多少？"}
+{"id":"cp-012","tenantId":"tenant-a","base":"iso-003","kind":"synonym","question":"年假最多能休多少天？"}
+{"id":"cp-013","tenantId":"tenant-a","base":"oos-004","kind":"synonym","question":"地铁最后一班车是几点？"}
+{"id":"cp-014","tenantId":"tenant-b","base":"iso-004","kind":"synonym","question":"年假最多能休多少天？"}

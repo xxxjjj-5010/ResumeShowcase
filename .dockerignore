@@ -1,0 +1,10 @@
+# 构建上下文裁剪：这两个目录不进 docker build context，
+# 否则首次构建要把 node_modules（几十 MB、几万个小文件）传给 docker daemon，
+# 而它们在镜像里一定会被 npm ci / mvn 重新生成。
+
+**/node_modules
+**/target
+**/dist
+**/.git
+**/*.log
+**/*.bak*

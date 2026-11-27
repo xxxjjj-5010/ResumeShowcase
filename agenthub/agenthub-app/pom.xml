@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.agenthub</groupId>
+        <artifactId>agenthub</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>agenthub-app</artifactId>
+    <packaging>jar</packaging>
+
+    <name>agenthub-app</name>
+    <description>应用层：HTTP / SSE 接入、Bean 装配、模型与检索的 Provider 适配</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.agenthub</groupId>
+            <artifactId>agenthub-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.agenthub</groupId>
+            <artifactId>agenthub-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.agenthub</groupId>
+            <artifactId>agenthub-mcp</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!--
+          Redis 客户端（Lettuce）。刻意不用 redisson-spring-boot-starter：
+          Redisson 的 starter 会在<b>启动期</b>就去连服务端，Redis 没起来应用直接启不来，
+          而本工程有一条硬约束——"没有中间件也要能起进程、能跑测试"。
+          Lettuce 是懒连接的：第一次真正用到才建连接，服务端不在只是一个运行时失败，
+          而不是一个启动期失败。原子性由自己写的 Lua 脚本保证（也顺便把语义讲清楚）。
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
+        <!--
+          PostgreSQL 驱动 + HikariCP：向量库（pgvector）与全文检索（tsvector）的后端。
+          刻意<b>不</b>引 spring-boot-starter-jdbc，两个原因：
+
+          1) 它是"能起进程"这条硬约束的对立面。引了 starter-jdbc，Spring Boot 的
+             DataSourceAutoConfiguration 就会激活；而本地/CI 没有数据库时，
+             它会因为"找不到合适的驱动类"让<b>整个应用起不来</b> ——
+             于是"没装中间件也能起进程、能跑测试"这条承诺要靠排除自动配置去硬扛。
+             不引它，自动配置类根本不会激活（它 @ConditionalOnClass 需要 spring-jdbc），
+             数据源由 PgVectorConfiguration 在开关打开时显式创建。
+          2) 这里不需要 JdbcTemplate / 声明式事务：两句查询、一句 upsert，
+             JDBC 用起来比引入一整套模板更直白。
+
+          HikariCP 与 postgresql 的版本都由 spring-boot-starter-parent 的
+          dependencyManagement 管辖，不在根 pom 里另写版本号。
+        -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+        </dependency>
+
+        <!--
+          知识库语料落库用的 ORM。这里刻意只引 <b>mybatis-plus-core</b>，不引
+          mybatis-plus-spring、也不引任何 mybatis-plus-boot-starter：
+
+          1) starter 会把 spring-boot-starter-jdbc 带进来，而它正是上面那段注释里
+             刻意排除掉的东西 —— DataSourceAutoConfiguration 一旦激活，
+             没数据库的机器上应用就起不来，"没有中间件也要能起进程、能跑测试"
+             这条硬约束随之作废。引 starter 等于把上面的排除声明作废，两处必须一致。
+
+          2) 本模块只需要一个 SqlSessionFactory，用 MybatisSqlSessionFactoryBuilder
+             手工构建（见 MybatisKnowledgeCorpusRepository），不需要 starter 才提供的
+             @MapperScan / 事务管理器 / 多数据源路由。
+
+          core 的传递依赖只有 mybatis-plus-annotation 与 org.mybatis:mybatis，
+          两者都不依赖 spring。版本由根 pom 的 dependencyManagement 管辖。
+        -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-core</artifactId>
+        </dependency>
+
+        <!--
+          MinIO 客户端：文档管理模块（com.agenthub.app.doc）的对象存储后端。
+
+          <h2>为什么它不违反"没有中间件也要能起进程、能跑测试"这条硬约束</h2>
+          上面 postgresql / mybatis-plus 的两段注释都在防同一件事：一个依赖把
+          Spring Boot 的自动配置激活了，于是没装中间件的机器上整个应用起不来。
+          这条在这里<b>不成立</b>，逐条对照：
+
+          1) MinIO 不是 Spring Boot starter，jar 里没有
+             META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports，
+             所以它<b>不会激活任何自动配置</b> —— 与"引 starter-jdbc 就会激活
+             DataSourceAutoConfiguration"是两类不同的东西。
+          2) MinioClient 在构造期<b>不建连接</b>（无参 builder().build() 只做参数与
+             凭据的本地校验），第一次真正发请求才建。这一点与上面刻意不用
+             redisson-spring-boot-starter 的理由是同一条：懒连接 vs 启动期连接。
+          3) 这个类<b>默认根本不会被创建</b>：DocumentConfiguration 上有
+             @ConditionalOnProperty(agenthub.document.storage-enabled)，默认 false，
+             此时注入的是 InMemoryDocumentStorage，MinioDocumentStorage 这个 Bean
+             连实例化都不会发生。也就是说，没装 MinIO 的机器走的是替身路径，
+             单元测试与离线开发全在这条路径上。
+
+          <h2>那为什么还要 compile 作用域，而不是 optional</h2>
+          因为 MinioDocumentStorage 是<b>参与编译</b>的真实实现（不是反射代理），
+          optional 只会把传递依赖裁掉，对本模块编译没有任何帮助；
+          真正的隔离手段是上面第 3 条的开关，而不是依赖作用域。
+          代价是 jar 里多了 minio + okhttp + kotlin-stdlib（约 5 MB），
+          对一个"开箱即跑"的演示工程，这个代价换"对象存储不是纸上写的"是划算的。
+
+          <h2>版本</h2>
+          由根 pom 的 <minio.version> 管辖（8.5.17），这里<b>不</b>重复写版本号 ——
+          与上面 postgresql / HikariCP / h2 的做法保持一致。
+        -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+          H2：只用于测试，给"语料落库"这一层提供一条<b>不依赖任何中间件</b>的回归路径。
+
+          为什么值得多一个测试期依赖：MyBatis-Plus 的映射、落库幂等、空库引导这些
+          语义全是纯逻辑，它们的正确性与"数据库是不是 PostgreSQL"无关。
+          若要靠真 PG 才能验证，那么在没装数据库的机器 / CI 上这批断言只能整体跳过
+          （本工程对真中间件的测试确实就是这么做的，见
+           RetrievalRecallEvalTest 的 assumeTrue 写法）——
+          于是最容易写错的那部分（实体注解与列名的对应、ORDER BY 口径、更新与插入的分支）
+          恰恰成了唯一没有离线覆盖的部分。用内存库（PostgreSQL 兼容模式）即可补上它。
+
+          表结构刻意只用 VARCHAR(n) / TEXT 两种列类型、且不含 PG 专有语法，
+          正是为了让 H2 与真 PG 能跑同一份 DDL —— 不是巧合，是设计。
+          h2 的版本由 spring-boot-starter-parent 的 dependencyManagement 管辖。
+        -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!--
+                      这段 executions 目前是<b>冗余</b>的，写在这里是一个显式的保险：
+                      agenthub-app 的 parent 是 com.agenthub:agenthub，而后者的 parent 是
+                      spring-boot-starter-parent —— repackage 会沿着这条链继承下来。
+                      （本文件此前写着"parent 是自研 pom、repackage 不会自动绑定"，
+                       那是更早一版结构下的事实，现在不成立了，已更正。）
+
+                      保留它的理由是防静默退化：一旦哪天有人把 agenthub 的 parent 换成
+                      自研 pom（比如为了统一管理版本），继承就断了，而症状是
+                      「mvn package 一路 SUCCESS，产出的却是一个没有 Main-Class 的瘦 jar，
+                       java -jar 报 no main manifest attribute」—— 没有任何一步会失败，
+                      只有部署时才发现。显式声明让这种改动最多只影响别的模块。
+                    -->
+                    <execution>
+                        <id>repackage</id>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+              ★ #26-1：把前端 dist 打进 jar 的 static/。
+
+              <h2>为什么需要它</h2>
+              此前 <b>本地 `mvn package` 产出的 jar 里没有任何界面资源</b> —— 前端是在
+              {@code infra/agenthub.Dockerfile} 的 Node 阶段构建、再 COPY 进镜像的。
+              后果是"起后端"与"看界面"在两处是**两件事**：本地
+              {@code java -jar} 起来之后 {@code GET /} 直接 404，
+              要另起一个 vite dev server 才有界面（前端 5173、后端 8080，还得配代理）。
+              对一个"想让人打开就看见东西"的项目，这个断点很致命 —— 2026-10-10 实测：
+              连作者本人打开都先撞到一个 404。
+
+              <h2>做法</h2>
+              把 {@code ../agenthub-web/dist} 作为一个资源目录并进 {@code classes/static/}。
+              Spring Boot 默认就把 {@code classpath:/static/} 当静态资源根，
+              所以<b>不需要改一行 Java、也不需要加配置</b>。
+              这与前端那边的选择是配对的：{@code main.js} 用 <b>hash 路由</b>
+              （{@code createWebHashHistory}）而不是 history 路由，理由写的正是
+              "dist 拷进后端 static 由 Spring 同源托管，hash 路由不需要服务端配合" ——
+              于是深层链接（{@code /#/corpus}）不会被后端路由表拦下。
+
+              <h2>⚠️ 两条刻意的选择</h2>
+              <ol>
+                <li><b>不做 {@code npm build}</b>。这个 profile 只**拷**已构建好的 {@code dist}，
+                    不在 Maven 里调 npm。理由：本工程的 Maven 一律离线（{@code -o}），
+                    而 {@code npm ci} 必须联网；更重要的是"构建失败要能一眼看出是哪一层失败" ——
+                    把 Node 构建塞进 Maven 会把两类失败混在一条日志里。
+                    代价是：**改了前端必须先 {@code npm run build} 再 {@code mvn package}**。</li>
+                <li><b>dist 缺失时用 {@code skip} 而不是 {@code fail}</b>。理由：这个模块的
+                    单测与离线开发都不需要前端；一旦某个开发者**没克隆过前端**，
+                    让整个后端构建直接失败会把"跟我无关的东西"变成"我干不了活"。
+                    ⚠️ 但**静默也是错的** —— 所以配了 {@code <skip>} 的显式提示（见
+                    {@code agenthub/run-app.ps1}：它会在启动前检查 {@code dist} 是否存在并提醒）。
+                    也就是说：这里选择"构建不失败 + 启动时提醒"，而不是"构建失败"。</li>
+              </ol>
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-web-dist</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <!--
+                                      ⚠️ 是 {@code ../../} 而不是 {@code ../}：前端工程在
+                                      {@code E:\Projects\agenthub-web}，是 {@code agenthub}
+                                      的**兄弟目录**，不在 {@code agenthub} 里面。
+                                      写错一层时插件不会报错，只会打一句
+                                      {@code skip non existing resourceDirectory ...}
+                                      然后静默跳过 —— 实测就踩了这个（#26-1），
+                                      所以这句提示要留着。
+                                    -->
+                                    <directory>${project.basedir}/../../agenthub-web/dist</directory>
+                                    <filtering>false</filtering>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.3.5</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.agenthub</groupId>
+    <artifactId>agenthub</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>agenthub</name>
+    <description>企业级 AI Agent 智能体平台：ReAct 编排 / 工具双向治理 / RAG 混合检索 / 多租户隔离</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <spring-ai.version>1.0.0</spring-ai.version>
+        <pgvector.version>0.1.6</pgvector.version>
+        <redisson.version>3.37.0</redisson.version>
+        <minio.version>8.5.17</minio.version>
+        <jjwt.version>0.12.6</jjwt.version>
+        <postgresql.version>42.7.4</postgresql.version>
+        <!--
+          MyBatis-Plus。只引 core（含 BaseMapper / MybatisSqlSessionFactoryBuilder /
+          MybatisConfiguration），<b>不引</b> mybatis-plus-spring 与任何 starter ——
+          理由见 agenthub-app/pom.xml 里那段注释，一句话：starter 会连带
+          spring-boot-starter-jdbc，让"没数据库也能起进程"这条硬约束作废。
+          core 的依赖树只有 mybatis-plus-annotation + org.mybatis:mybatis，
+          与 spring 无关（它把 spring-aop / cglib / idworker 都声明成 optional）。
+        -->
+        <mybatis-plus.version>3.5.12</mybatis-plus.version>
+    </properties>
+
+    <modules>
+        <module>agenthub-common</module>
+        <module>agenthub-core</module>
+        <module>agenthub-mcp</module>
+        <module>agenthub-app</module>
+    </modules>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.agenthub</groupId>
+                <artifactId>agenthub-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.agenthub</groupId>
+                <artifactId>agenthub-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.agenthub</groupId>
+                <artifactId>agenthub-mcp</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- Spring AI：1.0.0 GA，改用 spring-ai-starter-* 命名，不再是 -spring-boot-starter 后缀 -->
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>org.redisson</groupId>
+                <artifactId>redisson-spring-boot-starter</artifactId>
+                <version>${redisson.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.minio</groupId>
+                <artifactId>minio</artifactId>
+                <version>${minio.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-impl</artifactId>
+                <version>${jjwt.version}</version>
+                <scope>runtime</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-jackson</artifactId>
+                <version>${jjwt.version}</version>
+                <scope>runtime</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.pgvector</groupId>
+                <artifactId>pgvector</artifactId>
+                <version>${pgvector.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.postgresql</groupId>
+                <artifactId>postgresql</artifactId>
+                <version>${postgresql.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-core</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <configuration>
+                        <release>21</release>
+                        <parameters>true</parameters>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <configuration>
+                        <argLine>-Dfile.encoding=UTF-8</argLine>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>

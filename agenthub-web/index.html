@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 显式声明图标：不声明的话浏览器会去请求 /favicon.ico，拿到一个 404。
+         这既是一个体验缺口，也会让"静态资源全 200"那条端到端断言变成偶发红。 -->
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>AgentHub 控制台</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

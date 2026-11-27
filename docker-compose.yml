@@ -1,0 +1,119 @@
+# =============================================================================
+# 一键起两个项目 + 它们用到的中间件
+#
+#   docker compose up -d --build         # 首次：构建镜像并启动
+#   docker compose logs -f agenthub      # 看启动日志
+#   docker compose down                  # 停止（加 -v 连数据一起删）
+#
+# 打开后：
+#   AgentHub  http://<服务器IP>:8080     AI Agent 平台（知识库问答 / 工具治理 / 文档上传）
+#   TradeHub  http://<服务器IP>:8081     交易平台（下单 / 支付 / 取消 / 库存预扣）
+#   MinIO 控制台 http://<服务器IP>:9001  账号 hubadmin / hub123456
+#
+# ── 关于"默认全关" ─────────────────────────────────────────────────────────
+# 两个工程的 application.yml 默认把中间件开关全关掉，所以**不用这个 compose**
+# 也能直接 java -jar 起来（进程内实现）。这个文件的作用是把"简历里写的那几条"
+# 真的接上真中间件：Redis 原子预扣、预签名直连下载。
+# 因此下面用命令行参数（--xxx）打开开关，而不是改 application.yml ——
+# 配置文件描述"默认形态"，compose 描述"这次部署打开了什么"，
+# 两者不混在一起，回退时只需删掉一行参数。
+# =============================================================================
+
+services:
+
+  # ── Redis：库存闸门的 Lua 脚本 / 限流 / 语义缓存的共享状态 ────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: hub-redis
+    # appendonly 打开：重启后闸门的预扣记录还在，避免"重启即少卖"的假象。
+    # 但要注意它**不是**正确性的依赖 —— 闸门挂了下令降级放行，
+    # 真正的裁决在数据库行锁上（见 RedisLuaStockGate 的类注释）。
+    command: ["redis-server", "--requirepass", "hub123456", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      # 密码必须一起给，否则 redis-cli 返回 NOAUTH，容器会被一直判成 unhealthy，
+      # 而应用侧的 depends_on 就会卡在"等 Redis 就绪"上永远起不来。
+      test: ["CMD", "redis-cli", "-a", "hub123456", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # ── MinIO：文档 / 发票 / 售后凭证的对象存储（S3 协议）──────────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: hub-minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: hubadmin
+      MINIO_ROOT_PASSWORD: hub123456
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    restart: unless-stopped
+
+  # ── AgentHub ───────────────────────────────────────────────────────────────
+  agenthub:
+    build:
+      context: .
+      dockerfile: agenthub/Dockerfile
+    image: agenthub:1.0.0
+    container_name: hub-agenthub
+    depends_on:
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: hub123456
+    ports:
+      - "8080:8080"
+    # 打开的三件事，每一条都对应简历里的一句话：
+    #   agenthub.redis.enabled        → 限流 / 配额 / 语义缓存走 Redis（多实例共享）
+    #   agenthub.document.*           → 文件上传 + 预签名直连下载 + 归属校验
+    command:
+      - "--agenthub.redis.enabled=true"
+      - "--agenthub.document.storage-enabled=true"
+      # ⚠️ 这个地址必须**浏览器能访问到**：预签名是把 Host 一起签进去的，
+      # 填 minio:9000（容器内名）在浏览器里解析不了，报错却是 SignatureDoesNotMatch，
+      # 看起来像密钥错了。部署到云服务器时改成公网 IP 或域名：
+      #   MINIO_PUBLIC_ENDPOINT=http://203.0.113.10:9000 docker compose up -d
+      - "--agenthub.document.endpoint=${MINIO_PUBLIC_ENDPOINT:-http://localhost:9000}"
+      - "--agenthub.document.access-key=hubadmin"
+      - "--agenthub.document.secret-key=hub123456"
+    restart: unless-stopped
+
+  # ── TradeHub ───────────────────────────────────────────────────────────────
+  tradehub:
+    build:
+      context: .
+      dockerfile: tradehub/Dockerfile
+    image: tradehub:1.0.0
+    container_name: hub-tradehub
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    # TradeHub 的 Redis 地址写在 application.yml 里（刻意的：Redisson 锁与 Lettuce
+    # 共享缓存必须指向同一台，配两处会得到"L2 在 A、锁在 B"这种谁也说不清的组合），
+    # 所以容器里要用参数把它指到 redis 服务上。
+    command:
+      - "--spring.data.redis.host=redis"
+      - "--spring.data.redis.password=hub123456"
+      # 库存准入闸门：Redis Lua 原子预扣 + 数据库行锁兜底的双层。
+      # 打开时启动期会 PING 一次 Redis，连不上直接启动失败（不静默降级）——
+      # 这正是它必须 depends_on: service_healthy 的原因。
+      - "--tradehub.stock.gate-enabled=true"
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  minio-data:

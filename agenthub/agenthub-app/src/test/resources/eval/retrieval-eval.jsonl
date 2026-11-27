@@ -1,0 +1,45 @@
+# 检索级评测集（Recall@k 用）—— 与 qa-eval.jsonl 的分工：
+#   qa-eval.jsonl  验的是"端到端的答案对不对"（含拒答、含隔离）；
+#   本文件验的是"召回这一层有没有把该拿的文档拿上来"，所以它标注的是文档 ID 而不是答案片段。
+#   两者不能互相替代：答案对可能是模型能力强，召回差可能被精排/拒答掩盖。
+#
+# 字段：
+#   id        用例编号
+#   tenantId  提问身份（租户隔离在检索层下推，所以检索评测也必须带租户）
+#   query     用户问句原文
+#   relevant  标注的相关文档 ID（按"最相关在前"排列）；Recall@k 按集合交集算
+#   kind      这两类必须分开统计，因为它们正是"为什么需要两路召回"的两侧证据：
+#               semantic = 同义/口语化改写，词面几乎不重合 → 纯向量路的主场
+#               exact    = 含编号/金额/英文标识符 → 全文路的主场（专有名词是哈希向量的盲区）
+#             合成一个总召回率会把两类的相反表现互相抵消，看不出任何东西。
+#
+# 纪律：relevant 里的每个 ID 都必须真实存在于 SeedKnowledge，且属于该 tenantId。
+# 写错一个 ID 会让某条用例永远召不回（表现为"召回率上不去"），
+# 所以加载器会校验 ID 存在性与租户归属，不合法直接抛异常而不是跳过。
+#
+# 注意：本语料只有 13 篇（tenant-a 11 / tenant-b 2），Recall@5 已经接近上限，
+# 因此有区分度的档位是 Recall@1 与 Recall@3 —— 报数时必须把 k 写清楚。
+
+# ---------- semantic：口语化改写，词面弱 ----------
+{"id":"rs-sem-01","tenantId":"tenant-a","kind":"semantic","query":"出差回来怎么把钱拿回来","relevant":["A-EXPENSE-01"]}
+{"id":"rs-sem-02","tenantId":"tenant-a","kind":"semantic","query":"请假的规则都有哪些","relevant":["A-LEAVE-01"]}
+{"id":"rs-sem-03","tenantId":"tenant-a","kind":"semantic","query":"怎么防止别的公司看到我们的数据","relevant":["A-SEC-01","A-API-02"]}
+{"id":"rs-sem-04","tenantId":"tenant-a","kind":"semantic","query":"同一个问题问两次会不会重复计算","relevant":["A-CACHE-01"]}
+{"id":"rs-sem-05","tenantId":"tenant-a","kind":"semantic","query":"对话太长以后前面的内容怎么处理","relevant":["A-MEM-01"]}
+{"id":"rs-sem-06","tenantId":"tenant-a","kind":"semantic","query":"改动之后怎么保证效果不变差","relevant":["A-EVAL-01"]}
+{"id":"rs-sem-07","tenantId":"tenant-a","kind":"semantic","query":"接口调用太频繁会被怎么处理","relevant":["A-API-01"]}
+{"id":"rs-sem-08","tenantId":"tenant-a","kind":"semantic","query":"客户来了吃饭的钱怎么走流程","relevant":["A-EXPENSE-02"]}
+{"id":"rs-sem-09","tenantId":"tenant-a","kind":"semantic","query":"退货以后钱多久能到账","relevant":["A-REFUND-01"]}
+{"id":"rs-sem-10","tenantId":"tenant-a","kind":"semantic","query":"大额采购合同需要谁签字","relevant":["A-CONTRACT-01"]}
+{"id":"rs-sem-11","tenantId":"tenant-b","kind":"semantic","query":"出差住宿最多能报多少","relevant":["B-EXPENSE-01"]}
+{"id":"rs-sem-12","tenantId":"tenant-b","kind":"semantic","query":"加班之后怎么补休","relevant":["B-LEAVE-01"]}
+
+# ---------- exact：编号 / 金额 / 英文标识符，词面强 ----------
+{"id":"rs-exa-01","tenantId":"tenant-a","kind":"exact","query":"条款 7.2.3 说了什么","relevant":["A-CONTRACT-01"]}
+{"id":"rs-exa-02","tenantId":"tenant-a","kind":"exact","query":"HTTP 429 是在什么情况下返回的","relevant":["A-API-01"]}
+{"id":"rs-exa-03","tenantId":"tenant-a","kind":"exact","query":"5000 元以上的退款怎么处理","relevant":["A-REFUND-01"]}
+{"id":"rs-exa-04","tenantId":"tenant-a","kind":"exact","query":"JWT Token 的有效期是多久","relevant":["A-API-02"]}
+{"id":"rs-exa-05","tenantId":"tenant-a","kind":"exact","query":"cacheHit 字段是什么意思","relevant":["A-CACHE-01"]}
+{"id":"rs-exa-06","tenantId":"tenant-a","kind":"exact","query":"1000 QPS 是怎么规定的","relevant":["A-API-01"]}
+{"id":"rs-exa-07","tenantId":"tenant-a","kind":"exact","query":"住宿费 600 元是哪个城市的标准","relevant":["A-EXPENSE-01"]}
+{"id":"rs-exa-08","tenantId":"tenant-b","kind":"exact","query":"住宿 350 元的规定","relevant":["B-EXPENSE-01"]}

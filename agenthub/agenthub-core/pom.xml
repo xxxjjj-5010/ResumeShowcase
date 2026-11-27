@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.agenthub</groupId>
+        <artifactId>agenthub</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>agenthub-core</artifactId>
+    <name>agenthub-core</name>
+    <description>
+        Agent 纯逻辑核心：工具注册与降级 / ReAct 编排 / 文本分块 / 混合检索 RRF 融合 / 会话记忆三级淘汰。
+        不依赖 Spring、不依赖模型、不依赖向量库 —— 这些能力全部通过接口注入，
+        因此每一个算法都能在无网络、无中间件的环境下跑单测。
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.agenthub</groupId>
+            <artifactId>agenthub-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

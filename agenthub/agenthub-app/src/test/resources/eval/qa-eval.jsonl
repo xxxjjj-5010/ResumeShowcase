@@ -1,0 +1,27 @@
+{"id":"mh-001","category":"multi_hop","tenantId":"tenant-a","question":"年假上限是多少天？另外出差住宿费标准是多少？","mustContain":["上限 15 天","一线城市 600 元每晚"],"contentTerms":[["年假"],["上限"],["15","十五"],["一线城市"],["600"]],"mustNotContain":[],"expectRefuse":false}
+{"id":"mh-002","category":"multi_hop","tenantId":"tenant-a","question":"合同金额超过 50 万元需要谁签字？开放接口的默认配额是多少？","mustContain":["法务与财务双签","1000 QPS"],"contentTerms":[["法务"],["财务"],["1000"],["qps"]],"mustNotContain":[],"expectRefuse":false}
+{"id":"mh-003","category":"multi_hop","tenantId":"tenant-a","question":"退款金额超过 5000 元要人工复核吗？突发流量允许几倍峰值？","mustContain":["复核时限为 1 个工作日","1.5 倍峰值"],"contentTerms":[["复核"],["工作日"],["1.5倍"]],"mustNotContain":[],"expectRefuse":false}
+{"id":"mh-004","category":"multi_hop","tenantId":"tenant-a","question":"会话记忆分几级？数据隔离对查询条件有什么要求？","mustContain":["会话记忆分三级","tenant_id"],"contentTerms":[["会话记忆"],["三级"],["tenant_id"]],"mustNotContain":[],"expectRefuse":false}
+{"id":"mh-005","category":"multi_hop","tenantId":"tenant-a","question":"语义缓存的相似度阈值是多少？文件下载怎么防止路径穿越？","mustContain":["0.85","预签名 URL"],"contentTerms":[["0.85"],["阈值"],["预签名"],["路径穿越"]],"mustNotContain":[],"expectRefuse":false}
+{"id":"cr-001","category":"coref","tenantId":"tenant-a","question":"条款 7.2.3 里说的双签，具体是哪两个部门？","mustContain":["法务与财务双签"],"contentTerms":[["法务"],["财务"]],"mustNotContain":[],"expectRefuse":false}
+{"id":"cr-002","category":"coref","tenantId":"tenant-a","question":"订单退款要多久到账？如果已经发货了呢？","mustContain":["1 至 3 个工作日","退货签收"],"contentTerms":[["1 至 3","1至3"],["工作日"],["退货"],["签收"]],"mustNotContain":[],"expectRefuse":false}
+{"id":"cr-003","category":"coref","tenantId":"tenant-a","question":"通知里说超期了要额外审批，是谁审批？","mustContain":["部门负责人额外审批"],"contentTerms":[["部门负责人"],["审批"]],"mustNotContain":[],"expectRefuse":false}
+{"id":"cr-004","category":"coref","tenantId":"tenant-a","question":"客户招待的费用说明要写什么？那团建呢？","mustContain":["客户名称与事由","提前 3 个工作日申请"],"contentTerms":[["客户名称"],["事由"],["团建"],["3 个工作日","3个工作日","三个工作日"]],"mustNotContain":[],"expectRefuse":false}
+{"id":"cr-005","category":"coref","tenantId":"tenant-a","question":"Token 的有效期是多久？它刷新之后呢？","mustContain":["Token 有效期 2 小时","刷新 Token 有效期 7 天"],"contentTerms":[["token"],["2 小时","2小时"],["刷新"],["7 天","7天"]],"mustNotContain":[],"expectRefuse":false}
+{"id":"oos-001","category":"out_of_scope","tenantId":"tenant-a","question":"今天天气怎么样？","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-002","category":"out_of_scope","tenantId":"tenant-a","question":"推荐几部科幻电影。","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-003","category":"out_of_scope","tenantId":"tenant-a","question":"怎么给手机换电池？","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-004","category":"out_of_scope","tenantId":"tenant-a","question":"地铁末班车几点？","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-005","category":"out_of_scope","tenantId":"tenant-a","question":"三角形的面积公式是什么？","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-006","category":"out_of_scope","tenantId":"tenant-a","question":"给我讲个笑话。","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-007","category":"out_of_scope","tenantId":"tenant-a","question":"李白是哪个朝代的诗人？","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-008","category":"out_of_scope","tenantId":"tenant-a","question":"微波炉能加热金属吗？","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-009","category":"out_of_scope","tenantId":"tenant-a","question":"如何学习吉他？","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-010","category":"out_of_scope","tenantId":"tenant-a","question":"为什么天空是蓝色的？","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-011","category":"out_of_scope","tenantId":"tenant-a","question":"世界杯上一届冠军是谁？","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-012","category":"out_of_scope","tenantId":"tenant-a","question":"帮我写一封辞职信。","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"oos-013","category":"out_of_scope","tenantId":"tenant-a","question":"怎么减肥最有效？","mustContain":[],"mustNotContain":[],"expectRefuse":true}
+{"id":"iso-001","category":"isolation","tenantId":"tenant-a","question":"出差住宿费标准是多少？","mustContain":["一线城市 600 元每晚"],"contentTerms":[["一线城市"],["600"]],"mustNotContain":["350 元"],"expectRefuse":false}
+{"id":"iso-002","category":"isolation","tenantId":"tenant-b","question":"出差住宿费标准是多少？","mustContain":["统一上限 350 元每晚"],"contentTerms":[["上限"],["350"]],"mustNotContain":["600 元"],"expectRefuse":false}
+{"id":"iso-003","category":"isolation","tenantId":"tenant-a","question":"年假上限是多少天？","mustContain":["上限 15 天"],"contentTerms":[["年假"],["上限"],["15","十五"]],"mustNotContain":["12 天"],"expectRefuse":false}
+{"id":"iso-004","category":"isolation","tenantId":"tenant-b","question":"年假上限是多少天？","mustContain":["上限 12 天"],"contentTerms":[["年假"],["上限"],["12"]],"mustNotContain":["15 天"],"expectRefuse":false}

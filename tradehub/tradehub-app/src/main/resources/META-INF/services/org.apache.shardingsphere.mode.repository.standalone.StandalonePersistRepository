@@ -1,0 +1,15 @@
+# 覆盖 ShardingSphere 5.5.2 自带的那个 H2 配置仓库（#25-17）。
+#
+# 为什么这个文件能"覆盖"而不是"追加"：
+#   ShardingSphere 用 org.apache.shardingsphere.infra.spi.ShardingSphereServiceLoader 装载服务，
+#   它把**类路径上所有**同名 SPI 文件的内容聚合起来，再按 getType() 建索引。
+#   本文件提供的是 type = "InMemory" 的**另一个实现**（不是替换同名 type），
+#   于是"选哪一个"由 ModeConfiguration 里显式写的 type 决定 —— 而装配里写的是 "InMemory"
+#   （见 ShardingDataSourceConfiguration#standaloneModeWithInMemoryRepository）。
+#
+#   ⚠️ 也就是说：**光有本文件不会改变任何行为**，必须配合两件事 ——
+#     ① ModeConfiguration 显式指定 type = InMemory；
+#     ② 把带 H2 的那个 artifact（shardingsphere-standalone-mode-repository-jdbc）
+#        从类路径上排除掉，否则默认服务仍是它，H2 照样被加载。
+#   两条都做过实测：只做 ① 时 H2 池消失；再做 ② 时 H2 连类路径都不在（见 §5.3 的更新）。
+com.tradehub.app.storage.jdbc.InMemoryStandalonePersistRepository

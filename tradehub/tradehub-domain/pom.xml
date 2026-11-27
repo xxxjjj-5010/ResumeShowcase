@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.tradehub</groupId>
+        <artifactId>tradehub</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>tradehub-domain</artifactId>
+    <name>tradehub-domain</name>
+    <description>
+        交易域核心逻辑：订单状态机 / 订单号分片基因 / 库存预扣与释放 / 优惠分摊。
+        刻意不依赖 Spring、不依赖任何中间件 —— 这一层的正确性必须能脱离环境被验证，
+        因为线上最贵的 bug（超卖、重复退款、状态错乱）全都出在这里。
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.tradehub</groupId>
+            <artifactId>tradehub-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

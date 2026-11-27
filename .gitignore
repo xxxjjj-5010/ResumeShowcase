@@ -1,0 +1,31 @@
+# ---- Java / Maven ----
+target/
+*.class
+# 产物一律不进仓库：部署走 `docker compose build` 或 CI 构建。
+# （曾经想用 !negation 放行某个 jar，但 target/ 整体被忽略时 git 不会进目录，
+#   否定规则形同虚设 —— 要么整目录跟踪，要么整个不跟踪，这里选后者。）
+
+# ---- Node ----
+node_modules/
+.vite/
+
+# ---- 前端构建产物 ----
+# dist 是构建输出而不是源码：AgentHub 的 dist 由 Maven 在 process-resources 阶段
+# 拷进 classes/static，TradeHub 的产物已经提交在
+# tradehub-app/src/main/resources/static/ 下（那才是要进仓库的那一份）。
+dist/
+
+# ---- 日志 / 本地临时产物 ----
+*.log
+run.log
+*.bak
+*.bak-*
+dump.*
+*.dumpstream
+
+# ---- IDE / 系统 ----
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,286 @@
+server:
+  port: 8080
+  tomcat:
+    threads:
+      # 刻意压到 50：SSE 连接不该长期占用 Tomcat 工作线程。
+      # 请求线程建完 emitter 就释放，真正的推理跑在虚拟线程上，
+      # 所以这里需要的线程数与"并发对话数"无关，只与"瞬时在建连接数"有关。
+      max: 50
+      min-spare: 5
+
+spring:
+  application:
+    name: agenthub
+  mvc:
+    async:
+      # 必须大于 ReAct 的 deadline（默认 60s），否则会出现
+      # "循环还在跑但连接已被容器关掉"——用户看到连接中断，服务端还在白干活
+      request-timeout: 130000
+  servlet:
+    multipart:
+      # 与 DocumentService.MAX_BYTES 保持一致（10 MB）。
+      # Spring 的默认值是 1 MB —— 不改的话超过 1 MB 的上传会被容器直接拒掉，
+      # 返回一个与业务无关的 MaxUploadSizeExceededException，
+      # 而我们的"文件超限"提示（A0001）永远轮不到执行。
+      # 容器这一层给到同一上限，才能保证"超限"只有一种对外表现。
+      max-file-size: 10MB
+      max-request-size: 12MB
+  data:
+    redis:
+      # Lettuce 是懒连接：服务端不在只会让"真正用到 Redis 的那次请求"失败，
+      # 不会让应用启动不起来。这是本项目选它而不选 Redisson starter 的原因。
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:hub123456}
+      database: 0
+      timeout: 2s
+
+agenthub:
+  # ==========================================================================
+  # 模型：对话与向量。这是最"全局"的一个开关 —— 它决定的是智能的输出从哪来。
+  # ==========================================================================
+  #   false（默认）= 全部走离线替身：对话用规则（OfflineRuleModelClient），
+  #                  向量用哈希（HashEmbeddingModel）。不需要 API Key、不需要网络，
+  #                  checkout 下来就能起进程、跑测试、跑评测集。
+  #   true         = 走 OpenAI 兼容的远端端点（/chat/completions 与 /embeddings）。
+  # 切换点是"模型的实现"，不是"功能"：ReAct 循环、工具治理、权限校验、
+  # 检索与缓存的全部算法一行都不动 —— 这正是把模型抽象成单方法接口的收益。
+  #
+  # ⚠️ 打开后必须同时做两件事，否则会静默变形：
+  #   1) 用新模型重跑语义缓存的标定，并按结果改 agenthub.cache.similarity-threshold。
+  #      实测代价（见 SemanticCacheThresholdTransferTest）：同一批样本换一个向量空间，
+  #      阈值下界从 0.7783 变成 0.8367，推荐值从 0.81 变成 0.87 —— 沿用 0.85 的话
+  #      "看起来还是那个数"，安全余量却从 0.072 掉到 0.013。
+  #   2) embedding-dimension 必须与 pgvector 的列宽一致。不填 pgvector.dimension 时
+  #      pgvector 会自动跟随这里；两边都填且不一致则启动即失败（这是刻意的）。
+  # 缓存键里带了模型身份（modelId），所以换模型时旧条目天然读不到，不需要人工清缓存。
+  model:
+    remote:
+      enabled: ${AGENTHUB_MODEL_REMOTE_ENABLED:false}
+      base-url: ${AGENTHUB_MODEL_BASE_URL:https://api.openai.com/v1}
+      # 留空则不下发 Authorization 头 —— 本机部署（llama.cpp / vLLM / Ollama 的
+      # OpenAI 兼容层）通常不校验 Key，这样"默认不需要密钥"在切到远端后依然成立。
+      api-key: ${AGENTHUB_MODEL_API_KEY:}
+      chat-model: ${AGENTHUB_MODEL_CHAT:gpt-4o-mini}
+      embedding-model: ${AGENTHUB_MODEL_EMBEDDING:text-embedding-3-small}
+      # 向量维度。它同时决定 pgvector 的列宽，所以没有"猜一个"的余地。
+      embedding-dimension: ${AGENTHUB_MODEL_EMBEDDING_DIM:1536}
+      timeout: 20s
+      # 含首次的最大尝试次数。只对"连接失败 / 超时 / 429 / 5xx"重试；
+      # 4xx（含 401/403/400）不重试 —— 那是配置问题，重试只会把错误再犯一遍。
+      max-attempts: 2
+      # 启动期真调一次向量端点做连通性与维度校验。
+      # 默认 false，与"启动不依赖外部服务"的一贯约束一致；打开后端点不可用会告警、
+      # 而维度不符会直接拒绝启动（那是不会自愈的配置错误）。
+      verify-on-startup: false
+
+  # 限流 / 配额 / 语义缓存 的存储后端总开关。
+  #   false（默认）= 全部走进程内实现：不需要任何中间件就能起进程、跑测试。
+  #   true         = 走 Redis：多实例共享一份状态，部署多副本时必须打开。
+  # 切换点是"存储"，不是"功能"——两种模式下接口行为完全一致，只有部署语义不同。
+  redis:
+    enabled: ${AGENTHUB_REDIS_ENABLED:false}
+    key-prefix: "hub:"
+
+  # 向量库 + 全文检索的存储后端总开关。与上面的 redis 开关是同一种设计：
+  #   false（默认）= 两路召回都走 InMemoryKnowledgeCorpus（哈希向量 + IDF 加权精确命中），
+  #                 不需要数据库就能起进程、跑测试、跑评测集。
+  #   true         = 两路召回都走真 PostgreSQL：向量路 HNSW + 余弦距离，
+  #                 全文路 tsvector + GIN + ts_rank_cd。
+  # 切换点是"召回这一层的引擎"，不是"功能"—— 精排阈值、RRF 参数、租户隔离两侧完全一致，
+  # 所以打开它不会改变"哪些问题该拒答"这类行为，只会改变名次质量。
+  # ⚠️ 打开后应用启动期就会建表/建索引/灌语料，数据库连不上会让应用起不来（配置错误就该起不来）。
+  pgvector:
+    enabled: ${AGENTHUB_PGVECTOR_ENABLED:false}
+    jdbc-url: ${AGENTHUB_PG_URL:jdbc:postgresql://127.0.0.1:5432/agenthub}
+    username: ${AGENTHUB_PG_USER:hub}
+    password: ${AGENTHUB_PG_PASSWORD:hub123456}
+    # 向量维度。0 = 【跟随当前向量模型】（agenthub.model.remote.embedding-dimension，
+    # 或离线替身的 256），这样维度只有一个来源，不会出现"配置说 256、模型吐 1536"。
+    # 显式填正数也可以，但会与模型对账：不一致直接启动失败（见 PgVectorStore 构造校验）。
+    # pgvector 不支持原地改维度：换 embedding 模型 = 重建列 = 重建表。
+    dimension: 0
+    table: hub_doc_chunk
+    # HNSW 建索引参数。只影响建索引耗时与索引质量，改它们必须重建索引才生效。
+    hnsw-m: 16
+    hnsw-ef-construction: 64
+    # 查询期候选队列长度，是"召回率 ↔ 延迟"的旋钮。
+    # 必须 ≥ 单路 topN（默认 50），否则 HNSW 最多只能吐 ef-search 行，
+    # 表现为"LIMIT 50 静默变成最多 100 行以内的某个更小数"。实现里取 max(ef-search, topN)。
+    ef-search: 100
+    pool-size: 8
+    # pgvector 0.8+ 的迭代索引扫描。多租户场景下必须开：
+    # 带 tenant_id 过滤的 HNSW 默认是"先取 ef_search 条候选再过滤"，
+    # 别的租户会把名额占掉，小租户可能一条都拿不到。
+    iterative-scan: true
+
+  # 知识库语料（文档正文与元数据）的存储后端总开关。与上面两个开关是同一种设计：
+  #   false（默认）= 语料放在进程内，播种自内置演示语料；重启回到初始状态。
+  #                 不需要数据库就能起进程、跑测试、跑评测集。
+  #   true         = 语料落到 PostgreSQL 的 hub_knowledge_doc 表：重启仍在、多实例共享一份。
+  # 切换点仍然是"存储"，不是"功能"—— 两种模式下租户隔离、校验、排序口径完全一致，
+  # 唯一差别是"重启后数据还在不在"。
+  # ⚠️ 打开后启动期就会建表/建索引，数据库连不上会让应用起不来（配置错误就该起不来）。
+  # ⚠️ 与 pgvector 开关【彼此独立】：语料存在哪（本开关）与召回走哪个引擎
+  #    （agenthub.pgvector.enabled）是两件事，四种组合都成立。
+  #    最典型的形态是"语料落库 + 召回走进程内索引"：数据在库里，索引在内存里。
+  corpus:
+    mybatis:
+      enabled: ${AGENTHUB_CORPUS_MYBATIS_ENABLED:false}
+      jdbc-url: ${AGENTHUB_PG_URL:jdbc:postgresql://127.0.0.1:5432/agenthub}
+      username: ${AGENTHUB_PG_USER:hub}
+      password: ${AGENTHUB_PG_PASSWORD:hub123456}
+      # 表名不在这里配：它由 KnowledgeDocEntity.TABLE 唯一定义，DDL 与 Mapper 映射共用。
+      # 曾经把它做成配置项，结果是"建表用配置名、查询用注解名"——
+      # 建出来一张表、查的是另一张表，报错只有 relation does not exist，根因完全看不出来。
+      # 语料读写是低频管理动作 + 启动期一次全量读，不需要 PgVectorStore 那么大的池子。
+      pool-size: 4
+      # 空库时灌入内置演示语料。这是一次性动作 —— 库里已经有数据时一篇都不写。
+      # 少了这个约束，每次重启都会把管理员后来录入的语料悄悄回滚成出厂状态，
+      # 而且不会有任何报错。关掉它 = 接受"新库是空的"（此时索引构建会因空语料而失败）。
+      seed-if-empty: true
+
+  quota:
+    # 令牌桶：capacity 是可扛住的突发量，refill-per-second 是长期平均速率。
+    # 默认值按"演示环境"给，生产要按租户分档（免费/付费）。
+    rate-limit:
+      capacity: 20
+      refill-per-second: 5
+    token:
+      # 固定长度窗口（30 天），不是自然月 —— 自然月长度浮动会让测试不可复现，
+      # 理由见 TokenQuota 的类注释。这里也与 compose 里的部署节奏无关，纯逻辑窗口。
+      limit: 200000
+      window: 30d
+
+  cache:
+    # 语义缓存：相似提问直接复用已有答案，跳过一次完整 ReAct 循环。
+    #   false = 每次查询都直接判未命中（用于做"有缓存 / 无缓存"的对照实验）
+    enabled: ${AGENTHUB_CACHE_ENABLED:true}
+    # 余弦阈值。⚠️ 这个数字与向量模型强绑定，不能从别处照搬：
+    # 同一个 0.92 在真实 embedding 模型上可能意味着"基本是同一句话"，
+    # 在离线哈希替身上却意味着"几乎逐字相同才命中"——命中率曲线完全不同，且不会报错。
+    # 这里的 0.85 是 SemanticCacheCalibrationTest 在本语料 + 评测集上扫描出来的：
+    # 该值下 301 组"同租户、不同问题"组合的误命中为 0（最高余弦 0.7783），
+    # 且"只改标点/加前缀"的改写仍能命中；阈值下界 0.7783 + 余量 = 推荐 0.81。
+    # ⚠️ 跨租户的同一个问题相似度恒为 1.0，阈值拦不住 —— 那一路只能靠 scope 隔离。
+    # 换向量模型后必须重跑标定，不要沿用这个数 —— 而且"必须重跑"这句话现在有实测支撑：
+    # SemanticCacheThresholdTransferTest 把同一批样本放进另一个向量空间，量出
+    # 下界 0.7783 → 0.8367、推荐 0.81 → 0.87，在 0.85 上的安全余量 0.072 → 0.013。
+    similarity-threshold: ${AGENTHUB_CACHE_THRESHOLD:0.85}
+    # 单个 scope 的候选上限。扫描式检索的成本与它成正比，命中率的收益随它递减。
+    max-entries-per-scope: 128
+    ttl: 24h
+    # 语料版本。更新知识库时必须同步改这里 —— 它是让旧缓存失效的手段之一。
+    # 另一个手段已经自动化了：缓存键里带了向量模型身份（modelId），
+    # 换模型时旧条目天然读不到，不需要改这个值、也不需要人工清缓存。
+    # 所以这里的版本号只需要在"语料本身变了"时改。
+    # v1 -> v2：A-CACHE-01 的正文改过（阈值口径与命中标识），属于语料更新，故加一。
+    corpus-version: v2
+
+  memory:
+    # 会话记忆持久化。关闭时每次提问都是"新会话"（无历史），
+    # 用于对照实验：验证回答质量里有多少来自上下文。
+    enabled: ${AGENTHUB_MEMORY_ENABLED:true}
+    # 会话空闲多久即遗忘（每次写入刷新）。不是"消息有效期"。
+    # 给 7 天是因为企业问答的会话节奏以天计；不设上限则有合规成本
+    # （对话原文里会出现工号、金额、客户名）。
+    ttl: 7d
+    # 抽取式摘要器的产出上限（字符）。必须明显小于下面 summary-token-budget，
+    # 因为中文里 1 字 ≈ 1 token，产出超预算会让每次 snapshot 都要做一次截断。
+    summary-max-chars: 360
+    # 三级记忆的预算。约束（窗口预留 + 摘要预留 ≤ 总预算）由核心层的
+    # ConversationMemory.Options 在构造时校验 —— 这里不重复实现一遍。
+    options:
+      # L1 窗口（最近原文）的 token 预留
+      window-token-budget: 2000
+      # 待折叠轮次累计到多少 token 就压进摘要。太小会让摘要调用过频（模型要花钱），
+      # 太大则 L2 更新滞后，模型对"较早的事"知道得晚。
+      summarize-after-tokens: 800
+      # L3 归档最多保留多少轮
+      max-archive-turns: 200
+      # 每轮最多召回几条归档
+      recall-top-k: 3
+      # L2 摘要的 token 预留
+      summary-token-budget: 400
+      # 三部分合计上限
+      total-prompt-budget: 3000
+
+  rag:
+    # 精排的证据阈值（"文档独有词当量"）：≥1.4 才认为真相关，不足则如实拒答。
+    # 它是"库里没有 -> 拒答"这条能力的唯一旋钮，调低会把库外问题放进来硬答。
+    # 此前只以 @Value 默认值的形式存在（配置里查不到，只能翻代码），
+    # 写在这里是为了让它和其他可拨动参数一样能被直接看到、被环境变量覆盖。
+    min-evidence: ${AGENTHUB_RAG_MIN_EVIDENCE:1.4}
+
+  security:
+    # 租户工具黑名单，逗号分隔。默认空 = 全放行。
+    # 用来验证 ReActOrchestrator 的两道越权校验都被真实触发过。
+    denied-capabilities: ""
+
+  # ===========================================================================
+  # 文档上传与下发（预签名 URL）
+  #
+  # 简历里那句"文件下发改走 MinIO 预签名 URL 并校验归属"的落点。
+  # false（默认）= 进程内替身：归属校验、key 前缀、TTL 全部照常工作，
+  #                只是 presignGet 返回 memory://（不可下载）—— 本地不需要对象存储。
+  # true          = 真 MinIO：签发真正的 SigV4 限时直连地址。
+  #
+  # ⚠️ 预签名是"直连"下载：签发之后应用不再参与，也无法撤销，只能等过期。
+  #    所以归属校验发生在<b>签发之前</b>（DocumentService#presignDownload），
+  #    而不是下载时。打开真存储前请确认 endpoint 是<b>浏览器能访问到</b>的地址 ——
+  #    签名把 Host 也算进去了，endpoint 填内网名会得到 SignatureDoesNotMatch。
+  # ===========================================================================
+  document:
+    storage-enabled: false
+    endpoint: http://127.0.0.1:9000
+    access-key: agenthub
+    secret-key: agenthub123456
+    bucket: agenthub-documents
+    auto-create-bucket: true
+    # 预签名有效期。S3 SigV4 硬上限 7 天，超过它启动即失败（不静默截断）。
+    presign-ttl: PT15M
+
+  mcp:
+    # 服务端标识。它同时是远端工具名的命名空间前缀（mcp__<server-id>__<tool>），
+    # 所以必须与 McpServerMain.SERVER_ID 保持一致，否则接入回来的工具会落到别的命名空间，
+    # 能力映射表就对不上了。
+    server-id: agenthub-kb
+    client:
+      # 默认关闭。打开后，应用启动时会拉起一个 MCP 服务端子进程、完成握手、把它的工具
+      # 注册成同名能力下的备用实现。关着也不影响平台自身的功能 —— 这正是"降级链"该有的样子。
+      enabled: false
+      # 覆盖 MCP 服务端启动命令，逗号分隔（不用空格分隔，是为了让带空格的路径也能传）。
+      # 留空 = 用"同一个 jar 的第二个入口"自动构造（见 McpServerLauncher）。
+      # 接第三方 MCP 服务端时填这里，例如：
+      #   command: npx,-y,@modelcontextprotocol/server-filesystem,E:/Projects
+      command: ""
+      # 单次 MCP 请求的等待上限。跨进程，给得比本地工具（3s）宽。
+      timeout-millis: 10000
+      # 服务端的 stderr 落盘位置。排障时唯一的线索，别关掉它。
+      stderr-log: E:/Projects/_tmp/mcp-server-stderr.log
+
+  demo:
+    # 故障注入开关：把本地 kb 工具注册成一个"必失败"的实现。
+    # 唯一用途是演示 priority 降级链真的落到了 MCP 实现上 ——
+    # 否则"降级链"只是个写在注释里的设计，没法被观察到。
+    kb-local-fail: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  health:
+    redis:
+      # 健康检查跟着开关走。不开 Redis 时如果还去探 6379，
+      # 整个 /actuator/health 会因为一个本来就不该存在的依赖变成 DOWN，
+      # 而那会把"应用是好的"这个事实报成一个假的故障。
+      enabled: ${agenthub.redis.enabled:false}
+
+logging:
+  level:
+    root: INFO
+    com.agenthub: DEBUG

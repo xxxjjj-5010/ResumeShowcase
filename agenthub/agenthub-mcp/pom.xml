@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.agenthub</groupId>
+        <artifactId>agenthub</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>agenthub-mcp</artifactId>
+    <name>agenthub-mcp</name>
+    <description>
+        MCP（Model Context Protocol）协议层，两个方向都在这里：
+        ① 服务端 —— 把平台已注册的工具按 MCP 规范暴露出去（initialize / tools/list / tools/call 状态机 + stdio 传输）；
+        ② 客户端 —— 拉起外部 MCP 服务进程、完成握手与工具发现，把远端工具包成平台工具注册进同一个 ToolRegistry。
+
+        刻意不依赖 Spring：协议层是纯函数式状态机，能像 core 一样在无网络、无容器的环境里跑完单测。
+        唯一的外部依赖是 Jackson，因为 JSON-RPC 的编解码绕不过去。
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.agenthub</groupId>
+            <artifactId>agenthub-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.agenthub</groupId>
+            <artifactId>agenthub-core</artifactId>
+        </dependency>
+
+        <!-- 只用 databind；版本由 spring-boot-starter-parent 的 BOM 统一管理，这里不写版本号 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

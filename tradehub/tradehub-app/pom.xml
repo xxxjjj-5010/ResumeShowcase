@@ -1,0 +1,327 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.tradehub</groupId>
+        <artifactId>tradehub</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>tradehub-app</artifactId>
+    <packaging>jar</packaging>
+
+    <name>tradehub-app</name>
+    <description>应用层：HTTP 接入、Bean 装配、RocketMQ 与 PostgreSQL 的真实现适配</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.tradehub</groupId>
+            <artifactId>tradehub-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tradehub</groupId>
+            <artifactId>tradehub-domain</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!--
+          原生 RocketMQ 客户端（remoting 协议）。刻意不用 rocketmq-spring-boot-starter —— 见根 pom
+          中 rocketmq-client.version 处的长注释：starter 会在启动期就 start 一个 producer，
+          broker 不在时应用直接起不来。
+
+          注意 rocketmq-client 4.9.x 依赖 commons-cli / fastjson 等，其中 fastjson 1.2.x
+          是已知的历史 CVE 集中区。这里它只用于客户端内部的少量 JSON 序列化（且不解析
+          任何来自外部的不可信内容 —— 消息体由我们自己生产），但若要做安全的对外网关，
+          应当把 fastjson 排除掉并显式引入 fastjson2。已记在联调报告的"已知边界"里。
+        -->
+        <dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-client</artifactId>
+        </dependency>
+
+        <!--
+          PostgreSQL 驱动 + HikariCP：本地消息表、订单流水、对账数据都落在这里。
+          与 agenthub-app 同样的理由刻意<b>不</b>引 spring-boot-starter-jdbc：
+          引了会激活 DataSourceAutoConfiguration，没有数据库时整个应用起不来。
+          数据源由 TradeStorageConfiguration 在开关打开时显式创建。
+        -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+        </dependency>
+
+        <!--
+          MySQL 驱动（#25-9，"双库"叙事的另一半）。
+
+          两个驱动<b>同时</b>留在类路径上，由 tradehub.storage.url 的前缀选一个 ——
+          这不是"多引了一个没用的 jar"，而是本工程方案选择的一部分：
+          存储层被 {@code SqlDialect} 参数化之后，换库是一次<b>改连接串</b>，
+          而不是一次重新构建。驱动若按 profile 二选一，那个"不用重新构建"的性质就没了。
+
+          版本由 spring-boot-starter-parent 的 dependencyManagement 管
+          （Boot 3.3.5 → MySQL Connector/J 8.3.0），所以这里不写 <version>。
+        -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+        </dependency>
+
+        <!--
+          ShardingSphere-JDBC：订单表的分库分表路由（#25-7）。
+
+          它<b>不是</b>一个 server，而是一个 JDBC 驱动层代理 —— 拿现实的数据源包一层，
+          对上层暴露的仍是 javax.sql.DataSource。所以本工程"仓储手写 JDBC、
+          事务边界是 JdbcUnitOfWork"这套结构完全不用动：分片对业务代码是透明的。
+
+          刻意<b>不</b>用 shardingsphere-jdbc-core-spring-boot-starter：
+          与本工程对所有 starter 的一贯态度一致（见上面 rocketmq-client /
+          redisson / starter-jdbc 三段注释）—— starter 会在启动期按类路径
+          自动装配一个 ShardingSphere 数据源，于是"想让分片关掉"就必须靠
+          exclude 列表，而 exclude 列表漏了一项的症状是"分片莫名其妙开着"。
+          这里由 ShardingDataSourceConfiguration 在开关打开时显式创建。
+
+          版本由父 pom 的 dependencyManagement 统一管理（shardingsphere.version）。
+        -->
+        <dependency>
+            <groupId>org.apache.shardingsphere</groupId>
+            <artifactId>shardingsphere-jdbc</artifactId>
+            <!--
+              ★ #25-17 起这里有一条 exclusion，是为了**把 H2 从类路径上拿掉**。
+
+              背景：ShardingSphere 5.5.2 在 Standalone 模式下默认用一个基于 H2 的配置仓库
+              （`JDBCRepository`），它会在**进程内起一个 H2 内存库**当持久化层 ——
+              实测日志是 `HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:config user=SA`。
+              两个后果都不是"功能坏了"，而是"没人主动要过"：类路径上多一个 H2 驱动、
+              进程里多一个没配过的连接池（排障时容易让人怀疑是自己配错了）。
+
+              处置分两步，**两步都做过实测**：
+                ① 自己实现那个 SPI（`InMemoryStandalonePersistRepository`，纯内存）
+                   + 装配里显式把 ModeConfiguration 的仓库类型指成它 → H2 池不再被创建；
+                ② 再把带 H2 的那个 artifact 从依赖树里排除 → **H2 连类路径都不在**
+                   （由 `ShardingRepositoryIntegrationTest#h2IsNotOnTheClasspath` 断言）。
+
+              ⚠️ 为什么"排除"在这一处是安全的，而 §5.4 那次排除是危险的：
+                上一次想排除的是 `jackson-dataformat-xml`，而它在**数据源构造期**被
+                ShardingSphere 的 SPI 默认服务用到（`JDBCRepositorySQLLoader.<clinit>`）——
+                声明位置与使用位置完全对不上，排除后连进程都起不来。
+                这一次排除的是**我们自己已经替掉的**那个仓库实现，
+                而"谁在用默认服务"这件事由 ①② 两步的实测回答，不靠推断。
+                换句话说：**能不能排除，取决于"还有没有代码在 class-init 阶段需要它"，
+                而那只能靠真跑一次来回答** —— 不是靠读 pom 层级。
+
+              ⚠️ 这一条只在本工程**不用 standalone JDBC 配置仓库**时成立（我们确实不用：
+              配置的真值源是代码）。若将来要做多实例共享配置，要换的是
+              ZooKeeper / Etcd 那类真仓库，而不是把这个 exclusion 撤掉。
+            -->
+            <exclusions>
+                <exclusion>
+                    <groupId>org.apache.shardingsphere</groupId>
+                    <artifactId>shardingsphere-standalone-mode-repository-jdbc</artifactId>
+                </exclusion>
+                <!--
+                  ⚠️ 只排除上面那一个**不够** —— 实测（`dependency:tree -Dincludes=com.h2database`）：
+                  H2 是 `shardingsphere-jdbc` **自己直接**以 `runtime` 作用域带进来的，
+                  与那个 JDBC 仓库是**两条独立的声明**：
+
+                    \- org.apache.shardingsphere:shardingsphere-jdbc:jar:5.5.2:compile
+                       \- com.h2database:h2:jar:2.2.224:runtime
+
+                  所以两条都要排除，H2 才会真的从类路径上消失。
+                  （这一条是"守卫测试先红后绿"逼出来的：只加第一条时
+                  `ShardingRepositoryGuardTest#h2IsNotOnTheClasspath` 仍然红 ——
+                   而它红的方式恰好指出了"还有第二条来路"。）
+                -->
+                <exclusion>
+                    <groupId>com.h2database</groupId>
+                    <artifactId>h2</artifactId>
+                </exclusion>
+            </exclusions>
+            <!--
+              ⚠️ 不要试图排除它带进来的 jackson-dataformat-xml —— 试过了，会炸。
+
+              它看起来像个"没人用的多余 jar"：由 shardingsphere-standalone-mode-repository-jdbc
+              以 compile 作用域带进来。2026-09-29 我按这个直觉加了 <exclusion>，
+              结果真进程启动期直接失败（`_app-shard-rev.log`）：
+
+                  ShardingSphereDataSourceFactory.createDataSource(…:78 / :139)
+                  Caused by: java.lang.ClassNotFoundException:
+                             com.fasterxml.jackson.dataformat.xml.XmlMapper
+
+              也就是说 <b>ShardingSphere 在创建数据源那一步就要它</b>（本工程并没有用
+              standalone 配置仓库，所以这个传递依赖的"声明位置"与"实际使用位置"完全对不上——
+              只看 pom 层级会得出反的结论）。排除后连"起进程"都过不去，更别说分片。
+
+              但它确实带来一个<b>真实副作用</b>，必须记住：
+              类路径上只要出现 jackson-dataformat-xml，Spring MVC 的默认消息转换器列表里
+              就会多出 XML 转换器，且在 Spring 6.1.14 里它排在 JSON 转换器<b>之前</b>
+              （2026-09-29 用一次性探针打印过顺序：XML 在 [5]、JSON 在 [6]，
+              两者对 R 的 canWrite(*/*) 都是 true）。真应用没事 —— Boot 自动配置会把 JSON
+              提到前面；但 MockMvcBuilders.standaloneSetup(...) 不走自动配置，
+              于是错误响应体会变成 <R><code>1</code>…</R>，WebErrorMappingTest$StandaloneMapping
+              三条用例会以"找不到 $.code"的形态全红，而前一天的同一份代码是全绿的。
+
+              → 处置不在 pom 层，而在测试层：standalone 那一层<b>显式钉住转换器</b>
+                （见 WebErrorMappingTest#standalone），让它断言的是"advice 把异常翻成 R"，
+                而不是"这台机器的类路径长什么样"。
+            -->
+        </dependency>
+
+        <!--
+          Caffeine：商品读路径 L1（本地缓存）。
+          它是一个纯库、无服务端，所以"缓存关掉"那一臂不需要它，而"缓存开着"那一臂
+          也不需要任何中间件就能跑起来 —— 这让 L1 的全部行为都能在离线单测里被钉死。
+        -->
+        <!--
+          XA 分布式事务（第三十四轮 / #25-16）：把"跨库写不原子"这条 #25-10 实测出来的代价
+          **消掉**，并量出它的代价。
+
+          两件事分别由两个 artifact 提供（版本与理由见根 pom 的注释）：
+          · shardingsphere-transaction-xa-core  —— 事务管理器 + 普通池 → XA 资源的包装层；
+          · shardingsphere-transaction-xa-atomikos —— 外部 JTA 事务管理器（Atomikos）。
+
+          ⚠️ **类路径上有它们 ≠ 会开 XA**。开不开由 `tradehub.sharding.xa-enabled`
+          这个显式 opt-in 决定（默认 false），装配在 ShardingDataSourceConfiguration 里：
+          不给这条规则时，ShardingSphere 的事务管理器就是 LOCAL，
+          行为与 #25-10 形态**逐字节相同**（本工程对开关的一贯要求）。
+        -->
+        <dependency>
+            <groupId>org.apache.shardingsphere</groupId>
+            <artifactId>shardingsphere-transaction-xa-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.shardingsphere</groupId>
+            <artifactId>shardingsphere-transaction-xa-atomikos</artifactId>
+        </dependency>
+        <!--
+          Atomikos 的 JTA 实现。显式引它（而不是靠 xa-atomikos 的传递依赖）有两个理由：
+          ① SPI 的实现类 `AtomikosTransactionManagerProvider` 在**编译期**就要
+             `com.atomikos.icatch.jta.UserTransactionManager` 这个类型；
+          ② 传递依赖是 compile 作用域，但显式写出来才让"这一层依赖谁"在读 pom 时可见 ——
+             与本工程对 redisson / minio 的处理一致。
+        -->
+        <dependency>
+            <groupId>com.atomikos</groupId>
+            <artifactId>transactions-jta</artifactId>
+        </dependency>
+        <!--
+          ⚠️ JTA API（`javax.transaction.*`）**必须显式引**，而且**必须是 1.3.3**。
+
+          这不是"保险起见多引一个"：Atomikos 的 transactions-jta 把这个 API 声明成了
+          `<scope>provided</scope>`（"我以为运行环境会给我"），而 Spring Boot 并不带它 ——
+          于是运行时直接缺类。第一次真跑这条路线时的症状极具误导性：
+
+              ServiceConfiguration ... XAShardingSphereTransactionManager
+                Unable to get public no-arg constructor
+              Caused by: NoClassDefFoundError: javax/transaction/SystemException
+
+          报的是"拿不到无参构造器"（听起来像实现类写法的问题），**真正缺的是一个类**。
+
+          至于为什么不能顺手升到 2.0.x：1.3.x 与 2.0.x 的差别不是版本新旧而是**包名**
+          （javax → jakarta），而 Atomikos 6 与 ShardingSphere 5.5.2 的 provider 都是 javax 那一套。
+        -->
+        <dependency>
+            <groupId>jakarta.transaction</groupId>
+            <artifactId>jakarta.transaction-api</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
+        <!--
+          Redis 客户端（Lettuce）+ Redisson 核心包：商品读路径 L2 与单飞锁。
+
+          刻意<b>不</b>引 redisson-spring-boot-starter（父 pom 里管理的是它的版本）：
+          starter 会在启动期就创建并连接 Redisson 客户端，于是"Redis 没起"会从
+          "某个功能不可用"升级成"整个应用起不来"，直接违反本工程的硬约束
+          —— 没有中间件也要能起进程、能跑测试（同一条理由见上面 rocketmq-client 的注释）。
+          RedissonClient 由 ProductCacheConfiguration 在开关打开时显式创建。
+
+          同样刻意不走 spring-boot-starter-data-redis 的自动配置来建连接：
+          它只提供懒连接的 StringRedisTemplate（RedisAutoConfiguration），
+          这正是我们要的 —— 服务端不在时，"真正用到 Redis 的那次读"失败即可，
+          而读路径对此的处置是退化成直连数据库（见 RedisProductCache）。
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson</artifactId>
+        </dependency>
+
+        <!--
+          MinIO 客户端：对账文件 / 电子发票 / 售后凭证的对象存储（#25-8）。
+
+          为什么引官方客户端而不是自己手写 S3 的 SigV4 签名：官方客户端不是 starter
+          （MinIO 没有 Spring Boot starter），它只是一组普通类 —— 与本工程对
+          rocketmq-client / redisson 的处理方式完全一致：引客户端库、由配置类在开关
+          打开时显式创建 Bean、启动期不连接任何服务端。
+
+          ⚠️ 它的构造期<b>不会</b>建连接（MinioClient 是惰性的，地址与密钥只是记下来），
+          所以"打开开关但 MinIO 没起"不会让应用起不来 —— 失败只发生在真正发起
+          请求的那一次。这正是本工程要的形状。
+
+          版本由父 pom 的 dependencyManagement 统一管理（minio.version）。它会带进
+          guava / okhttp / bcprov / snappy / commons-compress 等传递依赖，
+          并声明 jackson 2.18.x —— 实测最终解析到的仍是 <b>2.17.2</b>（Spring Boot BOM 覆盖），
+          与工程其余部分一致，没有把 JSON 栈顶上去。
+        -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!--
+                      与 agenthub-app 同样的显式保险：repackage 目前会沿
+                      tradehub → spring-boot-starter-parent 这条链继承下来，
+                      这里写一遍是为了防止哪天有人把 tradehub 的 parent 换掉之后，
+                      package 一路 SUCCESS 却产出一个没有 Main-Class 的瘦 jar，
+                      而症状（no main manifest attribute）只在 java -jar 时才暴露。
+                    -->
+                    <execution>
+                        <id>repackage</id>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
