@@ -97,11 +97,20 @@
   }
   .note b{color:#ffd79a}
 
+  /* ---------- screenshots ---------- */
+  .shots{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:24px}
+  .shot{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+  .shot img{display:block;width:100%;height:auto;border-bottom:1px solid var(--line)}
+  .shot figcaption{padding:12px 16px;font-size:13.5px;color:var(--muted)}
+  .shot figcaption b{color:var(--text)}
+  .shot.wide{grid-column:1 / -1}
+
   footer{border-top:1px solid var(--line);margin-top:40px;padding:28px 0 60px;color:var(--dim);font-size:13.5px}
 
   @media (max-width:820px){
     .stats{grid-template-columns:repeat(2,1fr)}
     .grid{grid-template-columns:1fr}
+    .shots{grid-template-columns:1fr}
     header{padding:52px 0 24px}
   }
 </style>
@@ -119,6 +128,7 @@
     </p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/xxxjjj-5010/ResumeShowcase" id="repoLink">查看源码</a>
+      <a class="btn" href="#shots">界面截图</a>
       <!-- 指向 blob 而不是相对路径 VERIFY.md：Pages 对 .md 不做渲染，
            链过去会看到一堆原始标记。blob 视图才是"能读"的那一版。 -->
       <a class="btn" href="https://github.com/xxxjjj-5010/ResumeShowcase/blob/main/docs/VERIFY.md">验证手册</a>
@@ -189,6 +199,52 @@
           <span class="port">/api/stock-gate/stats</span>
         </div>
       </article>
+    </div>
+  </section>
+
+  <section id="shots">
+    <div class="sec-head">
+      <h2>界面</h2>
+      <p>都是真跑出来的截图，不是设计稿 —— 点开就是这两条命令起服务后的样子</p>
+    </div>
+
+    <div class="shots">
+      <figure class="shot">
+        <img src="screenshots/tradehub-catalog.png" alt="TradeHub 商品目录页" loading="lazy">
+        <figcaption><b>TradeHub · 商品目录</b> —— 分页拉取的 12 件商品，点「购买」弹出数量与金额确认</figcaption>
+      </figure>
+
+      <figure class="shot">
+        <img src="screenshots/tradehub-orders.png" alt="TradeHub 我的订单页，三种状态同屏" loading="lazy">
+        <figcaption>
+          <b>TradeHub · 我的订单</b> —— 已支付 / 已取消 / 待支付三种状态同屏。
+          右下角两条 toast 是关键证据：支付时「已转实扣」、取消时「已归还预扣」
+        </figcaption>
+      </figure>
+
+      <figure class="shot">
+        <img src="screenshots/agenthub-documents.png" alt="AgentHub 文档上传与预签名下发" loading="lazy">
+        <figcaption>
+          <b>AgentHub · 文档</b> —— 上传后签发限时地址；绿色那条是用 tenant-b 去申请同一份文件，
+          被 <code>A0403</code> 拒掉的现场结果
+        </figcaption>
+      </figure>
+
+      <figure class="shot">
+        <img src="screenshots/agenthub-chat.png" alt="AgentHub 对话页，含 ReAct 推理轨迹" loading="lazy">
+        <figcaption>
+          <b>AgentHub · 对话</b> —— 左侧提问、右侧答案；下方推理轨迹是真实的 <code>kb_search</code>
+          调用，含入参与观察结果
+        </figcaption>
+      </figure>
+
+      <figure class="shot wide">
+        <img src="screenshots/tradehub-ops.png" alt="TradeHub 运营自检页" loading="lazy">
+        <figcaption>
+          <b>TradeHub · 运营自检</b> —— 订单 / 库存 / 优惠 / 本地事务日志 / 本地消息表 / 库存流水
+          六本账的一屏快照，对账差异数应当恒为 0
+        </figcaption>
+      </figure>
     </div>
   </section>
 

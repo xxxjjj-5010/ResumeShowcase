@@ -11,6 +11,35 @@
 
 ---
 
+## 界面
+
+截图是真跑出来的：起服务 → 用无头浏览器点一遍（下单、支付、取消、上传、越权申请）→ 截图。
+脚本见 `docs/evidence/shoot-screenshots.cjs`，图在 `docs/screenshots/`。
+
+**TradeHub · 商品目录 → 我的订单**
+
+![TradeHub 商品目录](docs/screenshots/tradehub-catalog.png)
+
+![TradeHub 我的订单（已支付 / 已取消 / 待支付）](docs/screenshots/tradehub-orders.png)
+
+> 订单页右下角的两条提示就是这套库存设计的直接证据：支付时「已转实扣 1 件」、
+> 取消时「已归还预扣 2 件」—— 一扣一还都记在库存流水上，不是状态字段里的装饰。
+
+**AgentHub · 文档（预签名与归属校验）→ 对话（ReAct 轨迹）**
+
+![AgentHub 文档页](docs/screenshots/agenthub-documents.png)
+
+> 绿色那条是**用另一个租户申请同一份文件**的结果：`A0403 该文档不属于当前租户`。
+> 这不是异常处理，是这一页存在的理由 —— 归属校验发生在签发之前，签发之后应用就管不着了。
+
+![AgentHub 对话页](docs/screenshots/agenthub-chat.png)
+
+**TradeHub · 运营自检（六本账）**
+
+![TradeHub 运营自检](docs/screenshots/tradehub-ops.png)
+
+---
+
 ## 30 秒跑起来（不需要 Docker，不需要任何中间件）
 
 前置：JDK 21、Maven 3.9+、Node 22（Node 只在改了前端时才需要）。
