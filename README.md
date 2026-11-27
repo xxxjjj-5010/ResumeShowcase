@@ -138,16 +138,13 @@ MinioDocumentStorageTest    5 例  构造期不连接 / TTL 7 天硬上限 / 边
 ## 发布到 GitHub
 
 ```bash
-git remote add origin https://github.com/<你的用户名>/ResumeShowcase.git
+git remote add origin https://github.com/xxxjjj-5010/ResumeShowcase.git
 git push -u origin main
 ```
 
 **开启展示页**：仓库 Settings → Pages → Source 选 `Deploy from a branch`，
 分支 `main`、目录 `/docs`，保存后等一分钟，访问
-`https://<你的用户名>.github.io/ResumeShowcase/`。
-
-发布前把 `docs/index.html` 里的两处 `YOUR-NAME` 换成你的 GitHub 用户名
-（文件里有一行 `★ 发布前只改这一处` 的注释标着位置）。
+`https://xxxjjj-5010.github.io/ResumeShowcase/`。
 
 > Pages 只能托管静态页面 —— 它不能跑 Java 后端。要给别人一个"能点的界面"，
 > 后端得跑在云服务器上（见上一节）。这两件事不冲突：Pages 做门面，服务器做演示。
