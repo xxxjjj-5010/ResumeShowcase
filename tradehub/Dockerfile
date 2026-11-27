@@ -23,7 +23,9 @@ COPY tradehub/pom.xml                        ./tradehub/pom.xml
 COPY tradehub/tradehub-common/pom.xml        ./tradehub/tradehub-common/pom.xml
 COPY tradehub/tradehub-domain/pom.xml        ./tradehub/tradehub-domain/pom.xml
 COPY tradehub/tradehub-app/pom.xml           ./tradehub/tradehub-app/pom.xml
-RUN mvn -B -f tradehub/pom.xml -pl tradehub-app -am dependency:go-offline
+# 同 agenthub/Dockerfile 里的说明：这是缓存预热，不是正确性步骤，
+# 因此允许它失败（最坏情况只是下一层多下一次依赖）。
+RUN mvn -B -f tradehub/pom.xml -pl tradehub-app -am dependency:go-offline || true
 
 COPY tradehub/ ./tradehub/
 RUN mvn -B -f tradehub/pom.xml -pl tradehub-app -am package -DskipTests

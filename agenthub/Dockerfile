@@ -34,7 +34,11 @@ COPY agenthub/agenthub-common/pom.xml             ./agenthub/agenthub-common/pom
 COPY agenthub/agenthub-core/pom.xml               ./agenthub/agenthub-core/pom.xml
 COPY agenthub/agenthub-mcp/pom.xml                ./agenthub/agenthub-mcp/pom.xml
 COPY agenthub/agenthub-app/pom.xml                ./agenthub/agenthub-app/pom.xml
-RUN mvn -B -f agenthub/pom.xml -pl agenthub-app -am dependency:go-offline
+# `|| true` 是刻意的：这一步只是在**预热**依赖缓存（让后面的 package 少下一遍），
+# 它不是构建的正确性步骤。go-offline 会因为一些只在特定 profile 里才需要的插件
+# 解析失败而整体报错 —— 那些插件这次构建根本用不到。让它能失败却不致命，
+# 比让它把整个镜像构建卡死好；最坏情况只是下一层多下一次依赖。
+RUN mvn -B -f agenthub/pom.xml -pl agenthub-app -am dependency:go-offline || true
 
 COPY agenthub/ ./agenthub/
 # dist 落在 pom 期望的位置：<repo>/agenthub-web/dist
