@@ -21,6 +21,8 @@
     color: var(--text);
     font: 15px/1.75 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
     -webkit-font-smoothing: antialiased;
+    /* 100vw 把滚动条的宽度也算进去，界面区左右出血时会多出几像素，先兜住 */
+    overflow-x: hidden;
   }
   .wrap { max-width: 720px; margin: 0 auto; padding: 72px 24px 80px; }
   a { color: var(--link); text-decoration: none; }
@@ -50,21 +52,36 @@
     color: #333;
   }
 
-  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
-  .shots figure { margin: 0; }
+  /* 正文栏 720px 是为了好读，但截图在这个宽度里只剩 300px 宽 —— 界面上的字全都糊成一片。
+     所以界面区左右"出血"到视口，内容仍居中收在 1040px，正文的阅读宽度不受影响。 */
+  .shots {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    padding: 0 24px;
+    box-sizing: border-box;
+  }
+  .shots-inner { max-width: 1040px; margin: 0 auto; }
+
+  .shots figure { margin: 0 0 20px; }
   .shots img {
     width: 100%; display: block;
-    aspect-ratio: 4 / 3; object-fit: cover; object-position: top center;
     border: 1px solid var(--line); border-radius: 6px;
+    background: #fff;
   }
   .shots figcaption { color: var(--faint); font-size: 12.5px; margin-top: 6px; }
+
+  .shots .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .shots .pair figure { margin: 0; }
+
+  @media (max-width: 640px) {
+    .shots .pair { grid-template-columns: 1fr; }
+  }
 
   footer { margin-top: 56px; color: var(--faint); font-size: 13px; }
   footer a { margin-left: 6px; }
 
   @media (max-width: 640px) {
     .wrap { padding: 44px 18px 60px; }
-    .shots { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -103,14 +120,36 @@ java -jar tradehub/tradehub-app/target/tradehub-app-1.0.0-SNAPSHOT.jar</pre>
   <h2>界面</h2>
 
   <div class="shots">
-    <figure>
-      <img src="screenshots/tradehub-catalog.png" alt="TradeHub 商品目录" loading="lazy">
-      <figcaption>TradeHub · 商品目录</figcaption>
-    </figure>
-    <figure>
-      <img src="screenshots/agenthub-chat.png" alt="AgentHub 对话与推理轨迹" loading="lazy">
-      <figcaption>AgentHub · 对话与推理轨迹</figcaption>
-    </figure>
+    <div class="shots-inner">
+
+      <figure>
+        <img src="screenshots/tradehub-catalog.png" alt="TradeHub 商品目录" loading="lazy">
+        <figcaption>TradeHub · 商品目录 —— 12 件商品，主图是各自品牌官网的白底图</figcaption>
+      </figure>
+
+      <div class="pair">
+        <figure>
+          <img src="screenshots/tradehub-orders.png" alt="TradeHub 我的订单" loading="lazy">
+          <figcaption>TradeHub · 我的订单（已支付 / 已取消 / 待支付同屏）</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/tradehub-ops.png" alt="TradeHub 运营自检" loading="lazy">
+          <figcaption>TradeHub · 运营自检（六本账、闸门、订单生命周期）</figcaption>
+        </figure>
+      </div>
+
+      <div class="pair">
+        <figure>
+          <img src="screenshots/agenthub-documents.png" alt="AgentHub 文档页" loading="lazy">
+          <figcaption>AgentHub · 文档（预签名下载 + 跨租户申请被拒）</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/agenthub-chat.png" alt="AgentHub 对话与推理轨迹" loading="lazy">
+          <figcaption>AgentHub · 对话与 ReAct 推理轨迹</figcaption>
+        </figure>
+      </div>
+
+    </div>
   </div>
 
   <footer>
