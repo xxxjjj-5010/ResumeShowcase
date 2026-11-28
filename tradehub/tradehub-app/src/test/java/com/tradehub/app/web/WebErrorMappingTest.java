@@ -86,7 +86,7 @@ class WebErrorMappingTest {
         mockMvc.perform(post("/api/orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         // 就是本轮真实踩到的那个形状：字段名没有引号。
-                        .content("{userId:\"U-WEB-1\",\"skuId\":\"SKU-IPHONE-15\",\"quantity\":1,\"amountCents\":1}"))
+                        .content("{userId:\"U-WEB-1\",\"skuId\":\"SKU-P0000\",\"quantity\":1,\"amountCents\":1}"))
                 .andExpect(status().isBadRequest())
                 // 显式钉住"真应用的错误响应是 JSON"。这一条不是装饰：
                 // 2026-09-29 实测过 Content-Type 会随类路径漂移 —— 只要类路径上多一个
@@ -131,7 +131,7 @@ class WebErrorMappingTest {
     void businessPathsUnchanged() throws Exception {
         mockMvc.perform(post("/api/orders")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userId\":\"U-WEB-3\",\"skuId\":\"SKU-IPHONE-15\",\"quantity\":1,\"amountCents\":9900}"))
+                        .content("{\"userId\":\"U-WEB-3\",\"skuId\":\"SKU-P0000\",\"quantity\":1,\"amountCents\":9900}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
 
@@ -139,7 +139,7 @@ class WebErrorMappingTest {
         // 那会让网关和重试中间件把一次业务裁决当成传输故障去重试。
         mockMvc.perform(post("/api/orders")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userId\":\"U-WEB-4\",\"skuId\":\"SKU-IPHONE-15-MINI\",\"quantity\":4,\"amountCents\":100}"))
+                        .content("{\"userId\":\"U-WEB-4\",\"skuId\":\"SKU-P0006\",\"quantity\":4,\"amountCents\":100}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(201))
                 .andExpect(jsonPath("$.message").value(containsString("库存不足")));

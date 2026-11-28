@@ -161,13 +161,13 @@ class ProductCacheWiringTest {
         }
 
         @Test
-        @DisplayName("配置真的绑上了：tradehub.product.seed-count=200 变成库里 200 条商品")
+        @DisplayName("配置真的绑上了：tradehub.product.seed-count=12 变成库里 12 条商品")
         void productSeedBoundFromYaml() {
             ProductRepository repository = context.getBean(ProductRepository.class);
             assertThat(repository.count())
                     .as("这条断言同时证明 ProductSeedProperties 被注册且从 yml 绑到了值"
                             + "（漏了 @EnableConfigurationProperties 会是启动失败，而不是这个数不对）")
-                    .isEqualTo(200);
+                    .isEqualTo(12);
         }
 
         @Test

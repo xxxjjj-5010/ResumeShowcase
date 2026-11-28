@@ -44,8 +44,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class OrderTimeoutApiTest {
 
-    /** 这个上下文是独立的（properties 不同 → 独立的 context cache），用未被其它用例占用的 SKU。 */
-    private static final String SKU = "SKU-IPHONE-15-PRO";
+    /**
+     * 这个上下文是独立的（properties 不同 → 独立的 context cache），用未被其它用例占用的 SKU。
+     *
+     * <p>取 {@code tradehub.stock.seed} 里库存 50 的那条：下面「归还后可用量」断言的就是 50，
+     * 换 SKU 要连那个数字一起换。原来的 {@code SKU-IPHONE-15-PRO} 属于种子前缀改成
+     * {@code SKU-P} 之前的命名，库里已经没有这件商品了。
+     */
+    private static final String SKU = "SKU-P0007";
     private static final int QTY = 3;
 
     @Autowired

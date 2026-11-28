@@ -36,18 +36,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 库存是<b>共享可变状态</b>（内存仓储在上下文里是单例）。JUnit 5 的方法执行顺序
  * 是按方法名哈希决定的既定顺序（可复现但看不出规律），所以任何"依赖上一条测试留下的库存"
  * 的写法都会在某次无关注释改动后莫名变红。这里所有用例都刻意选用
- * 数量上互不影响的 SKU 与数量：成功用例用 100 件的 SKU，失败用例用 3 件的 SKU 下 4 件
+ * 数量上互不影响的 SKU 与数量：成功用例用 100 件的 SKU，失败用例用 2 件的 SKU 下 4 件
  * （即使没人动过它也必然失败）。
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 class OrderApiTest {
 
-    /** 库存 100 件，专门给成功用例用。 */
-    private static final String SKU_PLENTY = "SKU-IPHONE-15";
+    /**
+     * 库存 100 件，专门给成功用例用。
+     *
+     * <p>取 {@code tradehub.stock.seed} 里现有的 SKU，而不是自造一个 ——
+     * 这两个常量以前写的是 {@code SKU-IPHONE-15} / {@code SKU-IPHONE-15-MINI}，
+     * 那是种子前缀还是 {@code SKU-IPHONE} 时的名字。前缀改成 {@code SKU-P} 接前端之后，
+     * 它们就变成了"库里不存在的 SKU"，于是三条用例一起红在 {@code code=1 SKU 不存在}
+     * 上，而 {@code -DskipTests} 让这件事一直没被看见。
+     */
+    private static final String SKU_PLENTY = "SKU-P0000";
 
-    /** 库存 3 件：下 4 件必然触发"库存不足 → 半消息回滚"。 */
-    private static final String SKU_SCARCE = "SKU-IPHONE-15-MINI";
+    /** 库存 2 件（{@code tradehub.stock.seed} 里刻意只给 2 件的那条）：下 4 件必然触发"库存不足 → 半消息回滚"。 */
+    private static final String SKU_SCARCE = "SKU-P0006";
 
     @Autowired
     private MockMvc mockMvc;
@@ -80,7 +88,7 @@ class OrderApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(201))
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("库存不足")))
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("仅剩 3 件")))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("仅剩 2 件")))
                 .andExpect(jsonPath("$.data").isEmpty());
     }
 
